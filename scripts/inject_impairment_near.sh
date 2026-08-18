@@ -46,7 +46,7 @@
 # ---------------------------------------------------------------------------
 set -uo pipefail
 
-PROJECT="near-project-id"
+PROJECT="old-project-id"
 ACTION="apply"
 case "${1:-}" in
   --clear) ACTION="clear" ;;

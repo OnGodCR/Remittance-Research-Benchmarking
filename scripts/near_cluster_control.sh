@@ -24,7 +24,7 @@
 # ---------------------------------------------------------------------------
 set -uo pipefail
 
-P="near-project-id"
+P="old-project-id"
 ACTION="${1:-status}"
 
 Z_GEN=us-east4-c

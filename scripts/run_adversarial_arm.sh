@@ -30,7 +30,7 @@ set -euo pipefail
 
 REPO="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 ZONE=us-east4-c
-PROJECT=near-project-id
+PROJECT=old-project-id
 GEN=bench-p2-generator
 
 # 15 runs x ~320s, plus setup slack.
