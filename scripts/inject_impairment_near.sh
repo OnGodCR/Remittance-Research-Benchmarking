@@ -46,7 +46,7 @@
 # ---------------------------------------------------------------------------
 set -uo pipefail
 
-PROJECT="old-project-id"
+PROJECT="polygon-project-id"
 ACTION="apply"
 case "${1:-}" in
   --clear) ACTION="clear" ;;

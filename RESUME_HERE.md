@@ -68,11 +68,14 @@ Phase 4 collection.
 expensive mistake available here:
 
 ```bash
+# current project (Phase 6 supplementary tests)
+gcloud compute instances list --project polygon-project-id
+# old project -- credits exhausted, holds the 9 snapshots
 gcloud compute instances list --project near-project-id
 ```
 
 **ACCOUNT MOVE, 14 Aug:** the original account's $300 credit is exhausted. New
-project: **`old-project-id`** ("RemitBridge System Labs"),
+project: **`polygon-project-id`** (org `[organisation removed]`) ("RemitBridge System Labs"),
 fresh $300 expiring 17 Nov 2026 — **a FULL account: after credits it charges a
 real card**, so budget alerts are mandatory before any deployment. The 9 disk
 snapshots (incl. the validator health log, which exists nowhere else) still

@@ -47,7 +47,7 @@
 # ---------------------------------------------------------------------------
 set -uo pipefail
 
-PROJECT="old-project-id"
+PROJECT="polygon-project-id"
 DURATION=5400
 EVENTS="/tmp/near_node_events.tsv"
 ACTION="run"
