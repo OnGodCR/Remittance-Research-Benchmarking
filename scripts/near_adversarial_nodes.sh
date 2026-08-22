@@ -47,7 +47,11 @@
 # ---------------------------------------------------------------------------
 set -uo pipefail
 
-PROJECT="polygon-project-id"
+# Read from the infrastructure definitions rather than hardcoded. This said
+# "polygon-project-id" from 18 Aug, a project the NEAR cluster has never
+# run in -- a `stop` from the runbook would have reported success while
+# leaving nine machines billing. Run from the repository root.
+PROJECT="$(grep -E '^project_id' terraform/phase4/terraform.tfvars | cut -d'"' -f2)"
 DURATION=5400
 EVENTS="/tmp/near_node_events.tsv"
 ACTION="run"
