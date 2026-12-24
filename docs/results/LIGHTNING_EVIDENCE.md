@@ -141,7 +141,7 @@ That is exactly the condition that produces size-dependent failure.
 previously blank. The paper's Table I reports them (33.72%, 9.22%, 4.82%; checked
 against the full text). Reachability is therefore NOT independent of size above $10.
 
-The **$5 and $10 rows are new** to this project — the brief only had the endpoints.
+The **$5 and $10 rows are new** to this project — our earlier notes only had the endpoints.
 The fall is monotonic apart from a flat step at $5→$10.
 
 **Three limits that must travel with this table:**

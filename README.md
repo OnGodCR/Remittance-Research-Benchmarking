@@ -26,11 +26,11 @@ For more detail, open the folder you need:
 |---|---|
 | [docs/results/](docs/results/) | Findings for each network: [Polygon](docs/results/POLYGON_ANALYSIS.md) and [its corrected limit](docs/results/POLYGON_RPC_BOTTLENECK.md), [NEAR](docs/results/NEAR_ANALYSIS.md) and [the detail behind it](docs/results/near_methodology/), [Lightning](docs/results/LIGHTNING_ANALYSIS.md) and [its published sources](docs/results/LIGHTNING_EVIDENCE.md) |
 | [docs/methods/](docs/methods/) | How the study was run: the [analysis plan](docs/methods/ANALYSIS_PLAN.md) locked before collection, with its amendments (§13); the [methodology log](docs/methods/METHODOLOGY_LOG.md) of every decision and setting; and [the alternatives rejected](docs/methods/DECISIONS.md) |
-| [docs/archive/](docs/archive/) | Superseded, kept for the record: the original project brief, and an earlier draft of the paper's results section with its figures. **Do not quote from these** |
+| [docs/archive/](docs/archive/) | Superseded, kept for the record: an earlier draft of the paper's results section with its figures. **Do not quote from these** |
 
 Documents and code refer to each other by file name alone, such as `ANALYSIS_PLAN.md`. The tables above say where each one is.
 
-Older documents also mention eight working notes that have been deleted: `RESUME_HERE.md`, `PHASE1.md`, `PHASE4_HANDOFF.md`, `docs/spend_ledger.md`, `docs/near_methodology/finishing_runbook.md` and `docs/near_methodology/README.md` on 25 Oct 2026, and `docs/snapshot_retirement.md` and `docs/near_methodology/cost_per_transaction.md` on 24 Dec 2026. Git keeps them: `git log --all -- <file>` finds the last version.
+Older documents also mention nine files that have been deleted: `RESUME_HERE.md`, `PHASE1.md`, `PHASE4_HANDOFF.md`, `docs/spend_ledger.md`, `docs/near_methodology/finishing_runbook.md` and `docs/near_methodology/README.md` on 25 Oct 2026, and `PROJECT_BRIEF.md` (the original project scope), `docs/snapshot_retirement.md` and `docs/near_methodology/cost_per_transaction.md` on 24 Dec 2026. Git keeps them: `git log --all -- <file>` finds the last version.
 
 ---
 
@@ -268,7 +268,7 @@ Mistakes from running the machines, each of which cost real time or money. Comme
 10. **Data files exceed GitHub's 100 MB limit** and live in large-file storage (Git LFS): 10 GB storage and 10 GB/month download included on Free and Pro.
 11. **Long commands hit a 10-minute timeout.** Run them detached and check back.
 12. **Quota increases: roughly 50% steps were approved, doubling was denied.** The limit ended at 96 processors.
-13. *(No longer applies: it concerned a file that has since been renamed.)*
+13. *(No longer applies: it concerned a file that has since been deleted.)*
 14. **Zero-padded hours crash bash arithmetic** (`08` reads as invalid octal); use `10#` everywhere.
 15. **Never attach a copy of a boot disk to a machine while it boots.** The duplicate disk label threw the next boot into emergency mode (25 minutes lost on 24 Aug).
 16. **`/opt/benchmark` on the machines is owned by root**, so the sending program runs under sudo.

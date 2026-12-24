@@ -67,9 +67,9 @@ first question a reviewer will ask about any measured ceiling.
 
 ## 1. Why this document has to exist
 
-`PROJECT_BRIEF.md` §8 is explicit: *"Validate generator capacity first, against a null
-endpoint. Without this we cannot claim an observed throughput ceiling belongs to
-the blockchain rather than to our own tooling — and at 300 TPS that's a live
+`DECISIONS.md` §6.6 is explicit that generator capacity is validated first, against a
+null endpoint: *"Without this we cannot claim an observed throughput ceiling belongs
+to the blockchain rather than to our own tooling — and at 300 TPS that is a live
 risk."*
 
 The risk became concrete. At 200/sec the NEAR runs reported growing scheduling

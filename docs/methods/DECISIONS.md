@@ -1,6 +1,9 @@
 # Technical Decision Record
 
-Companion to `PROJECT_BRIEF.md`. Records every decision made after the Aug 2026 scoping pass, with the reasoning behind it. Optimization order set by Angad: **1) realism, 2) cost, 3) technical difficulty.**
+> `PROJECT_BRIEF.md`, the original project scope that this record corrects, was deleted on 24 Dec 2026. Its
+> decisions live on here and in `ANALYSIS_PLAN.md`; git keeps the file.
+
+Records every decision made after the Aug 2026 scoping pass, with the reasoning behind it. Optimization order set by Angad: **1) realism, 2) cost, 3) technical difficulty.**
 
 Status key: **LOCKED** = decided, proceeding. **NEEDS REVIEW** = costs money or changes scope, awaiting Angad. **DEFERRED** = decide at the relevant phase.
 
