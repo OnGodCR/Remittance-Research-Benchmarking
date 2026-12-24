@@ -21,11 +21,11 @@
 # 150/sec carries the finding, as the direct analogue of Polygon's 200.
 # 200/sec is expected to be uninterpretable and is run anyway, so the paper can
 # show rather than assert that losing a validator does not measurably worsen an
-# already-collapsed network. See docs/near_methodology/adversarial_arm.md.
+# already-collapsed network. See docs/results/near_methodology/adversarial_arm.md.
 #
 # NO --workers, unlike Polygon. The NEAR path is single-process by design, and
 # the harness was validated to sustain 300/sec against a null backend at an
-# equivalent in-flight load (docs/near_methodology/generator_is_not_the_ceiling.md).
+# equivalent in-flight load (docs/results/near_methodology/generator_is_not_the_ceiling.md).
 #
 # RESUMABLE on the same rule as the baseline sweep: a configuration counts only
 # when it has FINISHED and is not invalidated.

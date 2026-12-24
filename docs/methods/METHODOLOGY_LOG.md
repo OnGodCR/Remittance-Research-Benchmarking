@@ -29,7 +29,7 @@ Last updated: **22 August 2026**
 |---|---|---|
 | Chain ID | 100100 | Arbitrary, unused by any public network |
 | Validators | 4 | Smallest genuinely Byzantine-fault-tolerant set (tolerates one failure) |
-| Block gas limit | 30,000,000 | Intended to match Polygon mainnet. ⚠️ Corrected 13 Nov 2026: mainnet blocks carried 160,000,000 by Aug 2026 (block 91,888,638, 12 Aug). Not a limiting factor at the loads tested; see `docs/section4_data_pack.md` C1 |
+| Block gas limit | 30,000,000 | Intended to match Polygon mainnet. ⚠️ Corrected 13 Nov 2026: mainnet blocks carried 160,000,000 by Aug 2026 (block 91,888,638, 12 Aug). Not a limiting factor at the loads tested; see `docs/archive/section4_data_pack.md` C1 |
 | Block time | ~2s | Polygon Edge default |
 | Premined balance | 1,000,000 native coin | Funds contract deployment and wallet setup |
 | Disk per node | 100 GB | See §3.5 — deliberately not matched to published specs |
@@ -388,6 +388,7 @@ Same realism stack as the clean baseline, plus validators dropping offline throu
 | 24 Dec 2026 | Tikhomirov et al. relabelled as a testnet study | Their paper (§3.4) says so; ours called it mainnet |
 | 24 Dec 2026 | Effect of the 9 Aug exclusion-rule change measured: the original 250 ms rule would remove 67 of the 293 published runs, including all of Polygon's at 300/sec and all of NEAR's at 200/sec. Both headline results (Polygon 200/sec, NEAR 150/sec) pass the original rule and the final one, but not the interim 40 ms version of 8–9 Aug, which would remove 151 | The change was logged, but what depends on it was not |
 | 24 Dec 2026 | Claim withdrawn that a 270 Gwei gas price is "high" and the Polygon cost therefore conservative | No source in the study supports it |
+| 24 Dec 2026 | Documents moved into `docs/results/`, `docs/methods/` and `docs/archive/`; `mainnet_pricing.json` moved to `data/reference/`. Two finished working notes deleted: the snapshot clean-up checklist, and an unfilled NEAR cost template whose formula rested on the withdrawn cross-shard assumption | Too many files on the front page. No rule, figure or analysis changed |
 
 ## Audit — 9 Aug 2026
 
@@ -729,7 +730,7 @@ shipped sharding to measure. No Zilliqa budget is required.
 ### 6b. Mainnet calibration inputs, pulled on one date
 
 `analysis/pull_mainnet_pricing.py` pulls every mainnet figure the cost and
-calibration sections need, together, and writes `docs/mainnet_pricing.json`.
+calibration sections need, together, and writes `data/reference/mainnet_pricing.json`.
 ANALYSIS_PLAN §6.3 and §11 both require them dated to a single pull; gathered
 piecemeal they drift, and the paper would price two architectures at two
 exchange rates without saying so.
@@ -763,7 +764,7 @@ is unchanged and no published figure needs revising.
 
 ### 6c. Correction: NEAR mainnet runs 10 shards, not 8–9
 
-`docs/near_methodology/shard_scaling.md` was written against a planning
+`docs/results/near_methodology/shard_scaling.md` was written against a planning
 assumption of 8–9 shards. Measured directly, mainnet runs **10**. The document
 and `README.md` are corrected.
 

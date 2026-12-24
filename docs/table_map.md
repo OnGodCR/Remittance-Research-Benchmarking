@@ -1,6 +1,6 @@
 # Which script and data file is behind each table
 
-Table numbers follow `docs/section4_final.md`. If the paper numbers a table differently, match on
+Table numbers follow `docs/archive/section4_final.md`. If the paper numbers a table differently, match on
 its title.
 
 `analysis/paper_tables.py` recomputes every measured table from the payment records and compares
@@ -26,14 +26,14 @@ In the last column, **clean** is `data/clean/all_runs_clean.parquet` and the raw
 | 4.12 | NEAR failures by payment size | `4.12` | clean |
 | 4.13 | NEAR with a validator offline | `4.13` | clean, `data/reference/node_events.csv` |
 | 4.14 | Summary of all three | `4.7 4.9 4.11 4.13 costs` | as above |
-| 4.15 | Private networks against mainnet | `4.15` | clean; mainnet readings in `docs/mainnet_pricing.json`, method in `analysis/calibration.py` |
+| 4.15 | Private networks against mainnet | `4.15` | clean; mainnet readings in `data/reference/mainnet_pricing.json`, method in `analysis/calibration.py` |
 
 ## Measured figures that are in the text, not in a table
 
 | Figure | Section | Check with `--only` | Data |
 |---|---|---|---|
 | Polygon's 340/sec limit; 300.4/sec achieved; drop to 37% of peak at 600/sec | 4.2.3 | `polygon-limit` | `raw-polygon-01` phase `phase-6-knee`; `raw-polygon-02` phase `phase-6-endpoints-four` |
-| Cost per payment | 4.2.6, 4.3.6 | `costs` | clean; prices in `docs/mainnet_pricing.json` and `data/reference/calibration_2026-08-09.md` |
+| Cost per payment | 4.2.6, 4.3.6 | `costs` | clean; prices in `data/reference/mainnet_pricing.json` and `data/reference/calibration_2026-08-09.md` |
 | NEAR re-test on 23 August, and faster blocks | 4.3.2 | `near-retest` | `data/near_supplementary/c_raw.parquet` |
 | What the exclusion-rule change of 9 August affects | not yet in the paper | `rule-change` | clean |
 

@@ -29,7 +29,7 @@ the mainnet prices that gas consumption gets multiplied by.
 
 USAGE
     ./.venv/bin/python analysis/pull_mainnet_pricing.py
-    ./.venv/bin/python analysis/pull_mainnet_pricing.py --out docs/mainnet_pricing.json
+    ./.venv/bin/python analysis/pull_mainnet_pricing.py --out data/reference/mainnet_pricing.json
 """
 
 from __future__ import annotations
@@ -141,7 +141,7 @@ def prices() -> dict:
 
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__)
-    ap.add_argument("--out", default=str(REPO / "docs" / "mainnet_pricing.json"))
+    ap.add_argument("--out", default=str(REPO / "data" / "reference" / "mainnet_pricing.json"))
     args = ap.parse_args()
 
     pulled = time.time()

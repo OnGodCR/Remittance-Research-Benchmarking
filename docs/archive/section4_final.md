@@ -1,6 +1,6 @@
 > **Superseded draft.** This is Section 4 as it stood on 13 Nov 2026. The paper has changed
 > since, and the paper is the authority. It is kept because `docs/table_map.md` uses its table
-> numbers. Known errors in this version are listed in `docs/section4_data_pack.md`, section G.
+> numbers. Known errors in this version are listed in `docs/archive/section4_data_pack.md`, section G.
 
 **4. Execution and Results**
 

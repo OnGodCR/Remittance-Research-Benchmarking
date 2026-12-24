@@ -164,5 +164,5 @@ if (( DRY == 0 )); then
     || { echo "!! validator_liveness.jsonl is NOT in the archive -- do NOT delete the snapshots"; exit 1; }
   ls -la "$DEST"
   echo
-  echo "Done. Next: commit $DEST, then follow docs/snapshot_retirement.md."
+  echo "Done. Next: commit $DEST, then delete the snapshots."
 fi

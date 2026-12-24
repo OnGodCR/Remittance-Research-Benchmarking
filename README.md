@@ -14,23 +14,23 @@ Everything runs on private networks we control, using the real production softwa
 
 ## Documents
 
-Read in this order.
-
 | File | What it is |
 |---|---|
-| [COMPARISON.md](COMPARISON.md) | **Start here.** The cross-architecture evidence table, with where every number comes from |
-| [METHODOLOGY_LOG.md](METHODOLOGY_LOG.md) | Every decision and exact parameter, with dates |
-| [ANALYSIS_PLAN.md](ANALYSIS_PLAN.md) | The locked pre-registered analysis plan; §13 is the amendment log |
-| [DECISIONS.md](DECISIONS.md) | Every technical decision, with the alternatives that were rejected |
-| [POLYGON_ANALYSIS.md](POLYGON_ANALYSIS.md), [NEAR_ANALYSIS.md](NEAR_ANALYSIS.md), [LIGHTNING_ANALYSIS.md](LIGHTNING_ANALYSIS.md) | Results for each network |
-| [docs/near_methodology/](docs/near_methodology/) | The detailed defence of specific NEAR findings, one file per topic |
+| [COMPARISON.md](docs/results/COMPARISON.md) | **Start here.** All three networks side by side, with where every number comes from |
 | [docs/table_map.md](docs/table_map.md) | Which script and data file is behind each table |
 | [docs/data_dictionary.md](docs/data_dictionary.md) | What every column in the data means |
-| [PROJECT_BRIEF.md](PROJECT_BRIEF.md) | Original scope, written before any work began |
 
-`docs/section4_final.md` is an earlier draft of the paper's results section, not the current one.
+For more detail, open the folder you need:
 
-Older documents mention six working notes deleted on 25 Oct 2026 (`RESUME_HERE.md`, `PHASE1.md`, `PHASE4_HANDOFF.md`, `docs/spend_ledger.md`, `docs/near_methodology/finishing_runbook.md`, `docs/near_methodology/README.md`). Git keeps them: `git log --all -- <file>` finds the last version.
+| Folder | What is in it |
+|---|---|
+| [docs/results/](docs/results/) | Findings for each network: [Polygon](docs/results/POLYGON_ANALYSIS.md) and [its corrected limit](docs/results/POLYGON_RPC_BOTTLENECK.md), [NEAR](docs/results/NEAR_ANALYSIS.md) and [the detail behind it](docs/results/near_methodology/), [Lightning](docs/results/LIGHTNING_ANALYSIS.md) and [its published sources](docs/results/LIGHTNING_EVIDENCE.md) |
+| [docs/methods/](docs/methods/) | How the study was run: the [analysis plan](docs/methods/ANALYSIS_PLAN.md) locked before collection, with its amendments (§13); the [methodology log](docs/methods/METHODOLOGY_LOG.md) of every decision and setting; and [the alternatives rejected](docs/methods/DECISIONS.md) |
+| [docs/archive/](docs/archive/) | Superseded, kept for the record: the original project brief, and an earlier draft of the paper's results section with its figures. **Do not quote from these** |
+
+Documents and code refer to each other by file name alone, such as `ANALYSIS_PLAN.md`. The tables above say where each one is.
+
+Older documents also mention eight working notes that have been deleted: `RESUME_HERE.md`, `PHASE1.md`, `PHASE4_HANDOFF.md`, `docs/spend_ledger.md`, `docs/near_methodology/finishing_runbook.md` and `docs/near_methodology/README.md` on 25 Oct 2026, and `docs/snapshot_retirement.md` and `docs/near_methodology/cost_per_transaction.md` on 24 Dec 2026. Git keeps them: `git log --all -- <file>` finds the last version.
 
 ---
 
@@ -241,6 +241,8 @@ harness/          measurement program — identical across all three architectur
 analysis/         cleaning, export, and the scripts that recompute the results
 tests/            quick tests of the exclusion rules and calculations
 contracts/        the test dollar
+data/             every payment record, plus the reference prices and sources used
+docs/             results, methods and archive (see Documents, above)
 scripts/          cluster bootstrap, token deployment, wallet funding
 terraform/        infrastructure, including the shutdown guards
 ```

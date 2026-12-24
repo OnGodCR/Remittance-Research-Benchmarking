@@ -59,7 +59,7 @@ import pandas as pd
 
 REPO = Path(__file__).resolve().parent.parent
 CLEAN = REPO / "data" / "clean" / "all_runs_clean.parquet"
-PRICING = REPO / "docs" / "mainnet_pricing.json"
+PRICING = REPO / "data" / "reference" / "mainnet_pricing.json"
 
 #: Measured from each chain's own RPC on 12 Aug 2026, not scraped.
 #: `utilisation` is the share of the block gas limit actually used, which is what

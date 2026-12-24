@@ -134,7 +134,7 @@ Running at 8 shards would have produced **one number, at one shard count**. Meas
   bootstrap 95% interval taken **over runs** (the unit of replication), matching
   `analysis/results.py`
 - $c(S)$ for every shard count up to mainnet's 10, and the 4 → 10 correction factor
-- dollar cost, priced from `docs/mainnet_pricing.json`
+- dollar cost, priced from `data/reference/mainnet_pricing.json`
 - the §6 sanity check on the observed mix, run automatically
 - the throughput projection, gated on saturation as described above
 

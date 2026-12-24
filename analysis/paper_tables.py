@@ -6,7 +6,7 @@
 Prints each table from the committed data, compares it with the published
 figures written below, and exits with an error if any figure disagrees.
 
-Table numbers follow docs/section4_final.md. If the submitted paper numbers its
+Table numbers follow docs/archive/section4_final.md. If the submitted paper numbers its
 tables differently, match on the title. docs/table_map.md lists every table,
 including the ones that quote other people's published work and so have nothing
 to recompute here.
@@ -48,7 +48,7 @@ COLUMNS = ["run_id", "architecture", "phase", "arm", "tx_size_usd", "target_tps"
 # --- prices, each with its source and date ---------------------------------
 #: PolygonScan, 9 Aug 2026 19:42 UTC (data/reference/calibration_2026-08-09.md).
 POLYGON_GWEI, POL_USD = 270.927, 0.0774
-#: docs/mainnet_pricing.json, 12 Aug 2026 01:37 UTC.
+#: data/reference/mainnet_pricing.json, 12 Aug 2026 01:37 UTC.
 POLYGON_GWEI_12AUG, POL_USD_12AUG = 273.507711004, 0.075258
 NEAR_YOCTO_PER_GAS, NEAR_USD = 100_000_000, 1.65
 #: CoinGecko, 10 Aug 2026; 1ML median fee policy, pulled the same day.

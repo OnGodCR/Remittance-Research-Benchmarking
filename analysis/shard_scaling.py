@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Project a 4-shard NEAR measurement to any shard count, from the data.
 
-Implements the method in `docs/near_methodology/shard_scaling.md`, which until
+Implements the method in `docs/results/near_methodology/shard_scaling.md`, which until
 now existed only as a formula in prose and a SQL snippet. Computing it by hand at
 write-up time is how a figure ends up in the paper that no longer matches the
 dataset it came from.
@@ -59,7 +59,7 @@ import pandas as pd
 
 REPO = Path(__file__).resolve().parent.parent
 CLEAN = REPO / "data" / "clean" / "all_runs_clean.parquet"
-PRICING = REPO / "docs" / "mainnet_pricing.json"
+PRICING = REPO / "data" / "reference" / "mainnet_pricing.json"
 
 OUR_SHARDS = 4
 MAINNET_SHARDS = 10          # measured 12 Aug 2026, layout V3

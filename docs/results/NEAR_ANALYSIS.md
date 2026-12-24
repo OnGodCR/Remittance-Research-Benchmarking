@@ -161,7 +161,7 @@ same on our chain and on mainnet — so this is the real quantity, priced with r
 external rates.
 
 At mainnet gas price 1×10⁸ yocto/gas and NEAR at $1.65 (both dated, see
-`docs/mainnet_pricing.json`):
+`data/reference/mainnet_pricing.json`):
 
 **$0.000365 per payment.**
 
@@ -206,7 +206,7 @@ anything. Polygon kept 3 of 4 validators.
 
 This is a **quota artefact of our cluster, not a property of sharding**. It must
 be stated wherever the comparison appears. Full asymmetry analysis:
-`docs/near_methodology/adversarial_arm.md`.
+`docs/results/near_methodology/adversarial_arm.md`.
 
 ### Calibration against real NEAR
 
@@ -306,7 +306,7 @@ of fragmenting liquidity; measuring that is a queued supplementary test.
   behind (0.32–0.74s against a 50 ms limit), and none for the chain** — the
   watcher saturates before the chain does. The 150/sec figure stands on its own
   rule-clean runs; the attribution of the 200–300/sec behaviour is open
-  (`docs/near_methodology/generator_is_not_the_ceiling.md`).
+  (`docs/results/near_methodology/generator_is_not_the_ceiling.md`).
 - **⚠️ WITHDRAWN by amendment 14.2** — this list previously read "past its knee
   NEAR collapses rather than degrades, unlike Polygon". Polygon's ramp had
   simply never been pushed past its own knee; when it was, Polygon also falls to
