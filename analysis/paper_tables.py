@@ -312,10 +312,14 @@ def rule_change() -> None:
     for (arch, arm, tps), n in out.groupby(["architecture", "arm", "tps"], observed=True).size().items():
         total = ((runs["architecture"] == arch) & (runs["arm"] == arm) & (runs["tps"] == tps)).sum()
         print(f"      {arch:<8} {arm:<20} {tps:>4.0f}/sec  {n:>2} of {total}")
+    interim = (runs["lag"] > 40).sum()
+    print(f"  the interim 40 ms rule (8-9 Aug, never used for a reported result) would exclude {interim}  "
+          f"{check('runs failing the interim rule', interim, 151, 0)}")
     for arch, tps, worst in [("polygon", 200, 68.4), ("near", 150, 224.5)]:
         got = runs[(runs["architecture"] == arch) & (runs["arm"] == "baseline")
                    & (runs["usd"] == 200) & (runs["tps"] == tps)]["lag"].max()
-        print(f"  headline result, {arch} {tps}/sec at $200: worst run {got:.1f} ms, passes both rules  "
+        print(f"  headline result, {arch} {tps}/sec at $200: worst run {got:.1f} ms, passes the original "
+              f"and final rules, not the interim one  "
               f"{check(f'{arch} headline worst lag', got, worst, .05)}")
 
 

@@ -528,4 +528,6 @@ Found while writing `analysis/paper_tables.py`, which recomputes every figure he
 5. Called the rule that excludes NEAR's 300/sec runs pre-registered. It is the rule as
    **changed on 9 Aug 2026**, after data had been seen. The original rule (sending delay above
    250 ms) would remove 67 of the 293 published runs: all of Polygon's 300/sec runs, all of
-   NEAR's 200/sec runs, and most node-failure runs. Both headline results pass either rule.
+   NEAR's 200/sec runs, and most node-failure runs. Both headline results pass the original rule and the final one.
+   They would not pass the stricter 40 ms version used on 8–9 August, which never produced a
+   reported result and would remove 151 runs, including every one at 200/sec.

@@ -386,7 +386,7 @@ Same realism stack as the clean baseline, plus validators dropping offline throu
 | 24 Dec 2026 | Polygon's 380/sec row corrected to 234.9 achieved, 38.27% failed (was 235.1, 38.24%) | It used a slightly different warm-up cut from every other row |
 | 24 Dec 2026 | Lightning $10 row corrected to 28 runs, 2.603 hops, $0.0031 (was 46, 2.651, $0.0032) | It had included 17 invalidated runs and one that never finished |
 | 24 Dec 2026 | Tikhomirov et al. relabelled as a testnet study | Their paper (§3.4) says so; ours called it mainnet |
-| 24 Dec 2026 | Effect of the 9 Aug exclusion-rule change measured: the original 250 ms rule would remove 67 of the 293 published runs, including all of Polygon's at 300/sec and all of NEAR's at 200/sec. Both headline results (Polygon 200/sec, NEAR 150/sec) pass either rule | The change was logged, but what depends on it was not |
+| 24 Dec 2026 | Effect of the 9 Aug exclusion-rule change measured: the original 250 ms rule would remove 67 of the 293 published runs, including all of Polygon's at 300/sec and all of NEAR's at 200/sec. Both headline results (Polygon 200/sec, NEAR 150/sec) pass the original rule and the final one, but not the interim 40 ms version of 8–9 Aug, which would remove 151 | The change was logged, but what depends on it was not |
 | 24 Dec 2026 | Claim withdrawn that a 270 Gwei gas price is "high" and the Polygon cost therefore conservative | No source in the study supports it |
 
 ## Audit — 9 Aug 2026
