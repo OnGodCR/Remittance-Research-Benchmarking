@@ -1,3 +1,7 @@
+> **Superseded draft.** This is Section 4 as it stood on 13 Nov 2026. The paper has changed
+> since, and the paper is the authority. It is kept because `docs/table_map.md` uses its table
+> numbers. Known errors in this version are listed in `docs/section4_data_pack.md`, section G.
+
 **4. Execution and Results**
 
 Data collection ran from 8 to 23 August 2026, and the cloud machines were deleted on 24 August. Unless stated otherwise, every self-measured result below follows the pre-registered rules. Each run uses a 300-second measurement window. Payments scheduled in the first 10 seconds are discarded. A payment counts as successful only if it reaches finality within 60 seconds. Each configuration was repeated 5 times, and intervals are 95% bootstrap intervals across runs (10,000 resamples). A load is "sustainable" if achieved throughput is at least 90% of the offered rate and fewer than 5% of payments fail.

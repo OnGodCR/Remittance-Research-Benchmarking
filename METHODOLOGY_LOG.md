@@ -223,7 +223,7 @@ The distribution is tiered by EVM storage-access cost: ~27,465 gas where both ba
 
 **Converted to dollars: $0.0006 per remittance.** Using PolygonScan's Standard gas price of 270.927 Gwei and POL at $0.0774, both pulled 9 August 2026 — see `data/reference/calibration_2026-08-09.md`, the single pricing reference for the whole paper. Clears the pre-registered $0.10 threshold by roughly 167×, and consumes 0.01% of the UN SDG 10.c budget of $6.00 on a $200 transfer.
 
-Note that 270 Gwei is high against Polygon's historical 30-50 Gwei range, so this figure is **conservative** — a long-run average would be cheaper. Stated as a limitation rather than silently smoothed.
+~~Note that 270 Gwei is high against Polygon's historical 30-50 Gwei range, so this figure is **conservative** — a long-run average would be cheaper.~~ *Withdrawn: nothing in the study supports that range, and a second snapshot on 12 Aug gave 273.5 Gwei.*
 
 **RESOLVED 8 Aug 2026 — the warm-recipient figure is the correct one to report.**
 
@@ -283,7 +283,7 @@ Polygon Edge stores validator signatures in each block header's `extraData`, exc
 
 Per-payment records, never pre-aggregated, so questions thought of later can be answered by query rather than by re-running experiments.
 
-**Exclusion rules were locked before any data existed** (`ANALYSIS_PLAN.md` §7): warm-up, generator saturation, spot-instance reclamation, and infrastructure faults outside the adversarial arm. **Runs are never excluded for producing an inconvenient result.**
+**The starting exclusion rules were locked before any data existed; the sending-program rule was changed on 9 Aug after data had been seen (§7.2)** (`ANALYSIS_PLAN.md` §7 and §13): warm-up, generator saturation, spot-instance reclamation, and infrastructure faults outside the adversarial arm. **Runs are never excluded for producing an inconvenient result.**
 
 As of 8 Aug 2026: **207,065 payments across 23 runs**, of which 9 are flagged invalid. The clean dataset is **empty**, correctly — no run yet meets the pre-registered protocol of 300-second windows and five repeats.
 
@@ -379,6 +379,15 @@ Same realism stack as the clean baseline, plus validators dropping offline throu
 | 9 Aug 2026 | Node outage events imported into the database | The adversarial script logged them to a text file the transaction data could not be joined to, defeating the point of logging them. |
 | 9 Aug 2026 | Outage timestamp format corrected | The script used `%3N`, unsupported by the remote `date`, which emitted the literal characters "3N" and produced timestamps no parser accepts. |
 | 8 Aug 2026 | Quota requested 64 → 96 | Two concurrent clusters halve sweep wall-clock at identical cost. Requests that DOUBLE the limit have been denied twice (32→128, 64→128); 50% steps were approved twice (32→48, 48→64). |
+| 24 Dec 2026 | Scripts added that recompute every measured table (`analysis/paper_tables.py`) and rebuild the clean file from raw (`analysis/verify_clean.py`); both agree with the published figures as corrected below | An outside reader could not trace the 340/sec limit or Table 4.6 to a script |
+| 24 Dec 2026 | Validator outage records published as `data/reference/node_events.csv` | They existed only in a local database, so nobody else could check the downtime figures |
+| 24 Dec 2026 | NEAR downtime corrected from ~41% to 50.3% of measured time, Polygon from 49.7% to 49.2%, NEAR short outages from ~12% to 15.4% | No definition reproduces 41%. Counted the same way, the two networks lost a validator for about the same share of time |
+| 24 Dec 2026 | Polygon's node-failure losses corrected in the Section 4 data pack: 0.8% at 100/sec and 42.2% at 300/sec (were 0.7% and 42.3%) | Worked out from rounded inputs |
+| 24 Dec 2026 | Polygon's 380/sec row corrected to 234.9 achieved, 38.27% failed (was 235.1, 38.24%) | It used a slightly different warm-up cut from every other row |
+| 24 Dec 2026 | Lightning $10 row corrected to 28 runs, 2.603 hops, $0.0031 (was 46, 2.651, $0.0032) | It had included 17 invalidated runs and one that never finished |
+| 24 Dec 2026 | Tikhomirov et al. relabelled as a testnet study | Their paper (§3.4) says so; ours called it mainnet |
+| 24 Dec 2026 | Effect of the 9 Aug exclusion-rule change measured: the original 250 ms rule would remove 67 of the 293 published runs, including all of Polygon's at 300/sec and all of NEAR's at 200/sec. Both headline results (Polygon 200/sec, NEAR 150/sec) pass either rule | The change was logged, but what depends on it was not |
+| 24 Dec 2026 | Claim withdrawn that a 270 Gwei gas price is "high" and the Polygon cost therefore conservative | No source in the study supports it |
 
 ## Audit — 9 Aug 2026
 

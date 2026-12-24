@@ -24,9 +24,86 @@ Read in this order.
 | [DECISIONS.md](DECISIONS.md) | Every technical decision, with the alternatives that were rejected |
 | [POLYGON_ANALYSIS.md](POLYGON_ANALYSIS.md), [NEAR_ANALYSIS.md](NEAR_ANALYSIS.md), [LIGHTNING_ANALYSIS.md](LIGHTNING_ANALYSIS.md) | Results for each network |
 | [docs/near_methodology/](docs/near_methodology/) | The detailed defence of specific NEAR findings, one file per topic |
+| [docs/table_map.md](docs/table_map.md) | Which script and data file is behind each table |
+| [docs/data_dictionary.md](docs/data_dictionary.md) | What every column in the data means |
 | [PROJECT_BRIEF.md](PROJECT_BRIEF.md) | Original scope, written before any work began |
 
+`docs/section4_final.md` is an earlier draft of the paper's results section, not the current one.
+
 Older documents mention six working notes deleted on 25 Oct 2026 (`RESUME_HERE.md`, `PHASE1.md`, `PHASE4_HANDOFF.md`, `docs/spend_ledger.md`, `docs/near_methodology/finishing_runbook.md`, `docs/near_methodology/README.md`). Git keeps them: `git log --all -- <file>` finds the last version.
+
+---
+
+## Reproduce the results
+
+This recomputes every measured table in the paper from the individual payment records. It needs no
+cloud account and costs nothing. You need Python 3.11 or newer,
+[Git LFS](https://git-lfs.com) (the add-on that fetches large files), about 2 GB of free memory, and
+about 9 GB of free disk space.
+
+> **Please download the data only once.** All downloads by everybody share a 10 GB monthly
+> allowance, and a full copy is 3.7 GB. Step 1 therefore skips the large files.
+
+**1. Get the code and install**
+
+```bash
+GIT_LFS_SKIP_SMUDGE=1 git clone https://github.com/OnGodCR/Remittance-Research-Benchmarking.git
+```
+```bash
+cd Remittance-Research-Benchmarking
+```
+```bash
+python3 -m venv .venv && .venv/bin/pip install -r requirements-analysis.txt
+```
+
+**2. Run the quick tests** (a second; no data needed)
+
+```bash
+.venv/bin/python -m unittest discover -s tests -t .
+```
+
+**3. Download the data.** The clean file alone (0.7 GB) covers most tables:
+
+```bash
+git lfs install --local && git lfs pull --include "data/clean/*"
+```
+```bash
+.venv/bin/python -m analysis.paper_tables --only 4.7 4.8 4.9 4.12 4.13 4.15 costs rule-change
+```
+
+For everything, fetch the rest (another 3 GB):
+
+```bash
+git lfs pull
+```
+
+**4. Recompute the results**
+
+```bash
+.venv/bin/python -m analysis.paper_tables
+```
+```bash
+.venv/bin/python -m analysis.verify_clean
+```
+```bash
+.venv/bin/python -m analysis.results
+```
+
+- `paper_tables` recomputes each table and compares it with the published figures. It ends with
+  "0 disagree".
+- `verify_clean` applies the exclusion rules to the raw data again and confirms that the result is
+  the published clean file.
+- `results` prints every combination of network, amount and load.
+
+Each takes well under a minute on a laptop. None of them needs the single raw file, but
+`.venv/bin/python -m analysis.rebuild_raw` puts it back together (3 GB more disk).
+
+[docs/table_map.md](docs/table_map.md) says which script and data file is behind each table. The
+same steps can be run on a clean machine from the repository's Actions tab ("Reproduce the
+results").
+
+**What this cannot do** is repeat the experiments. The blockchains were deleted when data collection
+ended; the scripts and settings to build them again are in `terraform/` and `scripts/`.
 
 ---
 
@@ -36,7 +113,7 @@ Older documents mention six working notes deleted on 25 Oct 2026 (`RESUME_HERE.m
 
 **Spend: about $124 of a $300 budget**, estimated from machine-hours (Google gives no exact figure without a billing export). The rest of the credit expires 6 Nov 2026.
 
-**Nothing is billing in the NEAR project** (`near-project-id`). Its nine 13 Aug disk snapshots were deleted on 25 Oct 2026, after the one unique file on them, the validator health log, was copied out (`data/near_supplementary/rescued_generator_13aug/`). The private chains themselves are gone; the per-payment records and the health log remain. The Polygon project (`polygon-project-id`, owned by [email removed]) was checked in the console the same day: no machines, disks, snapshots or reserved addresses. **Neither research project bills anything.**
+**Nothing is billing in the NEAR project**. Its nine 13 Aug disk snapshots were deleted on 25 Oct 2026, after the one unique file on them, the validator health log, was copied out (`data/near_supplementary/rescued_generator_13aug/`). The private chains themselves are gone; the per-payment records and the health log remain. The Polygon project was checked in the console the same day: no machines, disks, snapshots or reserved addresses. **Neither research project bills anything.**
 
 **Left open at closure** (`ANALYSIS_PLAN.md` §13, amendment 17):
 
@@ -45,12 +122,13 @@ Older documents mention six working notes deleted on 25 Oct 2026 (`RESUME_HERE.m
 | Does NEAR's collapse at 200/sec belong to NEAR or to our program that watches each payment? | **Open.** The 47.5/sec, 76.3%-failed result is always quoted with that condition. The 150/sec result is unaffected. |
 | Does a faster block timer change NEAR's waiting-time verdict? (2 s blocks: median 12.20 s; 1.2 s: 7.18 s) | **Preliminary only.** One or two tests survived, below the five-repeat minimum. |
 | Does the original token contract behave like the rebuilt one? | Not run. The original is committed in `data/reference/contracts/`. |
-| Polygon's limit on full-size machines | Not run. The corrected limit (320–340/sec) is a floor argued from smaller machines. |
+| Polygon's limit on full-size machines | Not run. The corrected limit, 340/sec by the study's rule (320/sec is the highest load with no failures), was measured on smaller machines. |
 
 ---
 
-## Running Phase 1
+## Running a new experiment (Phase 1)
 
+This is for building a cluster and sending new payments, not for checking the results above.
 Phase 1 proves the machinery records reality accurately. **It produces no data for the paper** — its runs are automatically excluded from all results.
 
 ### Before you start
@@ -142,9 +220,10 @@ Measured 7 Aug 2026 on an 8-core laptop: **sustained 300/second at 1.1ms schedul
 
 | File | Contents |
 |---|---|
-| `data/raw/all_runs_raw.parquet` | Every payment from every run. Nothing removed. |
+| `data/raw/parts/` | Every payment from every run, in five files. Nothing removed. `analysis/rebuild_raw.py` joins them into `data/raw/all_runs_raw.parquet`. |
 | `data/clean/all_runs_clean.parquet` | The dataset results are built from. |
 | `data/clean/exclusions.log` | Every exclusion, with the rule that caused it. |
+| `data/reference/node_events.csv` | When each validator went offline and came back. |
 | `data/web/results.json` | Small per-test summary for the RemitBridge website, built by `analysis/build_web_summary.py`, which refuses to write it unless the published figures reproduce. |
 
 Per-payment records, never pre-computed summaries — a question thought of later can be answered by querying rather than re-running, which matters because cloud time is the scarcest resource here.
@@ -159,7 +238,8 @@ Per-payment records, never pre-computed summaries — a question thought of late
 harness/          measurement program — identical across all three architectures
   core/           arrival timing, concurrent sending, storage
   adapters/       per-architecture send/confirm logic
-analysis/         cleaning and export
+analysis/         cleaning, export, and the scripts that recompute the results
+tests/            quick tests of the exclusion rules and calculations
 contracts/        the test dollar
 scripts/          cluster bootstrap, token deployment, wallet funding
 terraform/        infrastructure, including the shutdown guards
@@ -186,7 +266,15 @@ Mistakes from running the machines, each of which cost real time or money. Comme
 10. **Data files exceed GitHub's 100 MB limit** and live in large-file storage (Git LFS): 10 GB storage and 10 GB/month download included on Free and Pro.
 11. **Long commands hit a 10-minute timeout.** Run them detached and check back.
 12. **Quota increases: roughly 50% steps were approved, doubling was denied.** The limit ended at 96 processors.
-13. **`PROJECT_BRIEF.md` is lowercase**, and the Mac's filesystem ignores case, so edits to `PROJECT_BRIEF.md` land in the same file.
+13. *(No longer applies: it concerned a file that has since been renamed.)*
 14. **Zero-padded hours crash bash arithmetic** (`08` reads as invalid octal); use `10#` everywhere.
 15. **Never attach a copy of a boot disk to a machine while it boots.** The duplicate disk label threw the next boot into emergency mode (25 minutes lost on 24 Aug).
 16. **`/opt/benchmark` on the machines is owned by root**, so the sending program runs under sudo.
+
+---
+
+## Licence and citation
+
+Code is under the [MIT licence](LICENSE). The data and written documents are under
+[CC BY 4.0](LICENSE-DATA.md): use them for anything, but give credit. [CITATION.cff](CITATION.cff)
+has the citation details, and GitHub's "Cite this repository" button formats them.

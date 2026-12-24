@@ -1,0 +1,5 @@
+# Enough to check the published results. Running new experiments needs
+# requirements.txt instead. Python 3.11 or newer.
+pandas==3.0.5
+pyarrow==25.0.0
+numpy==2.5.1

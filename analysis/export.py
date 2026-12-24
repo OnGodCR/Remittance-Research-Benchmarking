@@ -15,17 +15,24 @@ raw file, flagged. A reviewer can hold the two side by side and confirm that
 nothing inconvenient was quietly dropped -- which is the entire reason for
 keeping both.
 
-**Every rule below was written down before any data existed** (ANALYSIS_PLAN.md
-S7, locked 7 Aug 2026). Dropping an inconvenient run is a one-line change that
+**The starting rules were written down before any data existed** (ANALYSIS_PLAN.md
+S7, locked 7 Aug 2026), and every later change is dated in S13. Dropping an inconvenient run is a one-line change that
 nobody can detect afterward, and it is the most common way benchmarking papers
 quietly become wrong. If an exclusion is ever warranted for a reason not on
 this list, it goes to Angad as a judgment call rather than being applied here.
 
-**One rule was added later and is marked as such.** Rule 2b (runs with no end
-timestamp) was written on 12 Aug 2026, after data existed, and is logged as
-amendment 9 in ANALYSIS_PLAN.md S13. It is recorded as an amendment rather than
-presented as pre-registered because the distinction is the whole point of
-pre-registering. It does not select on any measured outcome: it keys on whether
+**Three rules were changed or added after data existed**, and are recorded as
+amendments rather than presented as pre-registered, because the distinction is
+the whole point of pre-registering:
+
+  - the sending-program rule behind most of Rule 2 (9 Aug 2026) went from "delay
+    above 250 ms" to "delay growing by more than 50 ms". This moved 24 runs from
+    excluded to included and none the other way;
+  - Rule 5, repeated executions (9 Aug 2026, amendment 4);
+  - Rule 2b, runs with no end timestamp (12 Aug 2026, amendment 9).
+
+`analysis/paper_tables.py --only rule-change` shows which published runs the
+original sending-program rule would have removed. Rule 2b does not select on any measured outcome: it keys on whether
 a run finished, which is known without looking at its throughput, latency or
 failure rate, so it cannot be used to drop a run for being inconvenient.
 
@@ -54,7 +61,7 @@ RAW_PATH = REPO / "data" / "raw" / "all_runs_raw.parquet"
 CLEAN_PATH = REPO / "data" / "clean" / "all_runs_clean.parquet"
 LOG_PATH = REPO / "data" / "clean" / "exclusions.log"
 
-# --- pre-declared rules, locked before data existed ------------------------
+# --- the rules; changes since the 7 Aug lock are in ANALYSIS_PLAN.md S13 ------------------------
 
 #: ANALYSIS_PLAN.md S7. Cold-start effects -- connection setup, initial route
 #: discovery -- would otherwise skew every average. Excludes by SUBMISSION
@@ -212,7 +219,7 @@ NON_RESULT_PHASES = {
     # Decided 10 Aug 2026 (ANALYSIS_PLAN.md S13, amendment 5): Lightning's
     # reliability and throughput data comes from Waugh & Holz (2020), a
     # measurement of the real production network, not from our own simulation.
-    # Our test network has ~385x fewer channels than mainnet, and Lightning's
+    # Our test network has ~620x fewer channels than mainnet, and Lightning's
     # success behaviour depends on having enough routing paths -- a structural
     # scale limit no amount of debugging or budget fixes.
     #
@@ -527,8 +534,9 @@ def write_log(log: list[Exclusion], raw: pd.DataFrame, cleaned: pd.DataFrame) ->
         "=" * 72,
         "",
         "Rules were locked in ANALYSIS_PLAN.md S7 on 7 Aug 2026, before any data",
-        "existed. Nothing here was deleted: every excluded run remains in",
-        "data/raw/all_runs_raw.parquet, flagged.",
+        "existed. Later changes, including the 9 Aug change to the sending-program",
+        "rule, are dated in S13. Nothing here was deleted: every excluded run",
+        "remains in data/raw/all_runs_raw.parquet, flagged.",
         "",
         f"Payments in raw   : {len(raw):,} across {raw['run_id'].nunique():,} runs",
         f"Payments in clean : {len(cleaned):,} across {cleaned['run_id'].nunique():,} runs",

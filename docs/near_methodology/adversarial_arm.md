@@ -161,7 +161,7 @@ validators, 10 per shard, 10 shards**.
 |---|---|---|---|
 | Share of validators removed | 1 of 8 = 12.5% | 1 of 422 = 0.24% | **~53× more hostile** |
 | Share of the affected shard's producers removed | 1 of 2 = 50% | 1 of 10 = 10% | **~5× more hostile** |
-| Time offline | ~43% of the arm (15–45s down, 20–60s up) | 99.9% uptime target = 0.1% | **~430× more downtime** |
+| Time offline | planned ~43% (15–45s down, 20–60s up); **50.3% measured**, because each stop and start adds several seconds | 99.9% uptime target = 0.1% | **~500× more downtime** |
 
 **This measures sensitivity to validator loss, not mainnet behaviour.** State it
 exactly as the Polygon arm does. A reader who takes the adversarial failure rate

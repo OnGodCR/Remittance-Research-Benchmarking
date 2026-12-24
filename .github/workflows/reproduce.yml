@@ -1,0 +1,53 @@
+# Follows the README's "Reproduce the results" steps on a fresh machine.
+#
+# Started by hand only: each run downloads all 3.7 GB of large data files, out
+# of a 10 GB monthly allowance shared with everybody who downloads them.
+name: Reproduce the results
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  reproduce:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+      - name: Copy the repository without the large files
+        run: GIT_LFS_SKIP_SMUDGE=1 git clone "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY.git" study
+      - name: Install
+        working-directory: study
+        run: |
+          python -m venv .venv
+          .venv/bin/pip install -r requirements-analysis.txt
+      - name: Quick tests
+        working-directory: study
+        run: .venv/bin/python -m unittest discover -s tests -t .
+      - name: Download the results file only, and check what it covers
+        working-directory: study
+        run: |
+          git lfs install --local
+          git lfs pull --include "data/clean/*"
+          .venv/bin/python -m analysis.paper_tables --only 4.7 4.8 4.9 4.12 4.13 4.15 costs rule-change
+      - name: Download the rest
+        working-directory: study
+        run: |
+          git lfs pull
+          rm -rf .git/lfs/objects   # second copy of the data; this machine's disk is small
+          df -h .
+      - name: Rebuild the clean file from the raw data
+        working-directory: study
+        run: .venv/bin/python -m analysis.verify_clean
+      - name: Recompute every table
+        working-directory: study
+        run: .venv/bin/python -m analysis.paper_tables
+      - name: Print the full results
+        working-directory: study
+        run: |
+          .venv/bin/python -m analysis.results --verify-polygon
+          .venv/bin/python -m analysis.results
+      - name: Rebuild the single raw file
+        working-directory: study
+        run: .venv/bin/python -m analysis.rebuild_raw

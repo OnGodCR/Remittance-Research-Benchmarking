@@ -88,7 +88,7 @@ So the correct sentence for the clean results is: *the network committed roughly
 
 ⚠️ **Limitation.** The queue is Polygon Edge's default size; we did not tune it. A larger queue would absorb more backlog and push rejections later, converting them into longer waits and eventually into the second kind of failure. ~~**The ~270/sec committed ceiling is a property of the architecture; the precise 9.97% is a property of the architecture at its default queue setting.**~~
 
-**⚠️ WITHDRAWN 19–23 Aug 2026 (ANALYSIS_PLAN §13, amendment 14.1).** The ~270/sec figure describes the SINGLE-ENDPOINT measurement setup, not the architecture. Every settlement question went to one node, and that node — not the chain — was what fell behind. With the same questions spread over four nodes, the same cluster committed **300.4/sec with 0.00% failures**, and the real knee sits near 320–340/sec. Anywhere ~270/sec appears it must carry this conditioning. The re-measurement used 4-processor validators against the published 8, so its absolute numbers are a floor rather than a replacement — see `POLYGON_RPC_BOTTLENECK.md`.
+**⚠️ WITHDRAWN 19–23 Aug 2026 (ANALYSIS_PLAN §13, amendment 14.1).** The ~270/sec figure describes the SINGLE-ENDPOINT measurement setup, not the architecture. Every settlement question went to one node, and that node — not the chain — was what fell behind. With the same questions spread over four nodes, the same cluster committed **300.4/sec with 0.00% failures**, and by the study's own rule its limit is **340/sec** (337.9 achieved, 0.70% failures), breaking down between 340 and 360; 320/sec is the highest load with no failures at all. Anywhere ~270/sec appears it must carry this conditioning. The re-measurement used 4-processor validators against the published 8, so its absolute numbers are a floor rather than a replacement — see `POLYGON_RPC_BOTTLENECK.md`.
 
 ### Against the architecture-selection thresholds
 
@@ -158,7 +158,7 @@ Clears the pre-registered $0.10 threshold by **167×**. Against the UN SDG 10.c 
 
 > ⚠️ **Correction made 9 Aug 2026.** An earlier figure of $0.00075 was computed from **Phase 1 data**, which is excluded from results by the pre-registered rules. Phase 1 was a small run in which every storage slot was cold, so it showed a uniform 35,865 gas — a value that occurs in only 3.6% of the actual results data. Using it overstated cost by 26%. The figures above come from the results dataset.
 
-> ⚠️ **Pricing caveat.** 270 Gwei is high against Polygon's historical 30-50 Gwei range. A single-day snapshot makes this figure **conservative** — a long-run average would be cheaper. Erring high is the safer direction, but the limitation should be stated.
+> ⚠️ **Pricing caveat (corrected 24 Dec 2026).** This rests on two snapshots three days apart, 270.9 and 273.5 Gwei, which agree. An earlier version called 270 Gwei high against a "historical 30-50 Gwei range" and the figure therefore conservative; nothing in this study supports that range, so the claim is withdrawn.
 
 ---
 

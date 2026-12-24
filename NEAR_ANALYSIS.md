@@ -29,11 +29,11 @@ of offered AND failures <5%).
 | 100 | 100.0 | [99.3, 100.7] | 0.16% | 11.68s | 13.18s | 15.37s |
 | **150** | **150.1** | **[149.6, 150.6]** | **0.15%** | 12.43s | 19.20s | 23.25s |
 | 200 | 47.5 | [26.3, 68.7] | 76.30% | 35.48s | 57.85s | 59.56s |
-| 300† | 9.9 | [8.0, 11.7] | 96.69% | 44.85s | 58.45s | 59.50s |
+| 300† | 9.9 | [8.0, 11.6] | 96.69% | 44.85s | 58.45s | 59.50s |
 
 Five repeats per cell, bootstrap intervals resampled over **runs**, not payments.
 
-† **Excluded from the clean dataset by the pre-registered saturation rule and
+† **Excluded from the clean dataset by the saturation rule (as amended 9 Aug) and
 reported here from the raw dataset as sensitivity data.** All 20 runs at
 300/sec completed and are internally consistent — failures 94.2–99.7% across
 every run and every amount — but each exceeded the 50 ms lag-growth threshold
@@ -83,7 +83,12 @@ an enormous margin, so no conclusion at the knee depends on the rule.**
 
 ---
 
-## 2. The finding that matters more than the ceiling: NEAR collapses, Polygon bends
+## 2. NEAR collapses past its limit
+
+> ⚠️ **The contrast with Polygon in this section was withdrawn on 19 Aug 2026**
+> (`ANALYSIS_PLAN.md` §13, amendment 14.2). Polygon also collapses once pushed past its
+> own limit, to 37% of its peak at 600/sec offered. NEAR's figures below stand, but
+> whether the 200/sec drop belongs to NEAR or partly to our measuring program is open.
 
 At 200/sec NEAR does not plateau: achieved throughput falls to 47.5/sec
 [26.3, 68.7] while failures rise to 76.3%, and at 300/sec to 9.9/sec with
@@ -97,7 +102,7 @@ finding.)
 |---|---|---|
 | Sustainable at $200 | 200/sec | 150/sec |
 | One step past the knee | 300 offered → **270.5 achieved**, 9.97% fail | 200 offered → **47.5 achieved**, 76.3% fail |
-| Behaviour past the knee | **graceful degradation** | **congestion collapse** |
+| Behaviour past the knee | ~~graceful degradation~~ withdrawn: also collapses | **congestion collapse** |
 
 **Why this belongs in the paper's argument, not a footnote.** The scope document
 identifies peak demand as *payday and holiday clustering* — predictable spikes
@@ -194,7 +199,7 @@ never the mean alone.
 
 ### The structural reason, which must travel with the number
 
-8 validators over 4 shards is **exactly 2 per shard, the protocol minimum**. One
+8 validators over 4 shards is **exactly 2 per shard, the minimum this study's design allowed** (NEAR's own protocol minimum is 1). One
 validator offline does not remove an eighth of the network; it **halves the
 affected shard's producers**, and NEAR needs chunks from every shard to finalise
 anything. Polygon kept 3 of 4 validators.
@@ -209,7 +214,7 @@ be stated wherever the comparison appears. Full asymmetry analysis:
 |---|---|---|---|
 | Validators removed | 1 of 8 = 12.5% | 1 of 422 = 0.24% | ~53× more hostile |
 | Affected shard's producers removed | 1 of 2 = 50% | 1 of 10 = 10% | ~5× more hostile |
-| Time offline | ~43% | ~0.1% target | ~430× more downtime |
+| Time offline | 50.3% (planned ~43%) | ~0.1% target | ~500× more downtime |
 
 **This measures sensitivity to validator loss, not mainnet behaviour.**
 

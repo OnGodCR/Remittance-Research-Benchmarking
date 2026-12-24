@@ -1,0 +1,23 @@
+cff-version: 1.2.0
+message: "If you use this code or data, please cite it as below."
+title: "Blockchain Remittance Scaling Architecture Benchmarking: code and data"
+type: dataset
+authors:
+  - given-names: Angad
+    family-names: Kochar
+repository-code: "https://github.com/OnGodCR/Remittance-Research-Benchmarking"
+license:
+  - MIT
+  - CC-BY-4.0
+abstract: >-
+  Code and per-payment records from a benchmark of a sidechain (Polygon Edge),
+  a sharded blockchain (NEAR) and an off-chain network (Lightning) as rails for
+  remittances: throughput, settlement time, failure rate and cost under
+  realistic load.
+keywords:
+  - remittances
+  - blockchain
+  - benchmarking
+  - sidechain
+  - sharding
+  - Lightning Network

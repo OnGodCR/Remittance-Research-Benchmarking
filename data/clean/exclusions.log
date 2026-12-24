@@ -3,8 +3,9 @@ Exclusion log -- generated 2026-08-20 03:04:16 UTC
 ========================================================================
 
 Rules were locked in ANALYSIS_PLAN.md S7 on 7 Aug 2026, before any data
-existed. Nothing here was deleted: every excluded run remains in
-data/raw/all_runs_raw.parquet, flagged.
+existed. Later changes, including the 9 Aug change to the sending-program
+rule, are dated in S13. Nothing here was deleted: every excluded run
+remains in data/raw/all_runs_raw.parquet, flagged.
 
 Payments in raw   : 24,565,581 across 610 runs
 Payments in clean : 9,579,098 across 293 runs

@@ -28,11 +28,13 @@ hide that.**
 | Asset moved | ERC-20 stablecoin | NEP-141 stablecoin | **native BTC** |
 | Adversarial arm | ✅ 15 runs | ✅ 15 runs | ❌ none |
 
-**Why Lightning differs:** our testbed had 51 channels against the real network's
-19,644 — ~385× fewer. Lightning's capacity is *additive across channels*, so a
+**Why Lightning differs:** our testbed had 51 channels against 31,400–31,800 in the
+network Waugh & Holz measured, ~620× fewer. Lightning's capacity is *additive across
+channels*, so a network that much smaller does not behave like the real one at any
+scale of effort.
 
 > **⚠️ Citation corrected 18 Aug 2026:** the "6,010 nodes / 19,644 channels" figure does NOT appear in Waugh & Holz — zero occurrences in the full text. The paper states **4,826–4,950 nodes and ~31.4–31.8k channels** (Nov 2019). Against our 51 channels the true ratio is **~620x fewer, not 385x** — a stronger argument. 19,644 most likely came from 1ML, which publishes no collection timestamp and disagreed with mempool.space by 40% on 18 Aug 2026 (20,004 vs 33,313 channels). See `LIGHTNING_EVIDENCE.md` §2.
-385×-smaller network does not behave like the real one at any scale of effort.
+
 Reliability and throughput were therefore sourced from published measurement of
 the real network. See `LIGHTNING_ANALYSIS.md`.
 
@@ -147,7 +149,7 @@ severe, and they differ in opposite directions:
 | | Polygon | NEAR | Harsher for |
 |---|---|---|---|
 | Share of network removed | 1 of 4 = 25% | 1 of 8 = 12.5% | **Polygon** |
-| Redundancy left in affected shard | 3 of 4 remain | 2 → **1** producer (protocol minimum) | **NEAR** |
+| Redundancy left in affected shard | 3 of 4 remain | 2 → **1** producer | **NEAR** |
 | Recovery cost | rejoins on restart | **expelled ~4 hours** | **NEAR** |
 
 Rows 1 and 2 pull opposite ways, both consequences of the same 96-vCPU quota that
@@ -155,7 +157,7 @@ forced 8 validators over 4 shards. **Row 3 is the one genuinely about the
 architecture** — Polygon's arm structurally cannot produce it.
 
 **Both injections are far more hostile than their real networks** (~130× for
-Polygon, ~53×/5×/430× for NEAR on three separate axes). These measure *sensitivity
+Polygon, ~53×/5×/500× for NEAR on three separate axes). These measure *sensitivity
 to validator loss*, not mainnet behaviour.
 
 ---
@@ -234,17 +236,13 @@ Three things make this the strongest single result in the study:
    The pre-registered expectation was that sharding would win on throughput. It
    does not lose on throughput — it loses on latency, which the sharded design
    causes directly through cross-shard receipts.
-3. **It cannot be rescued by the shard projection.** Even if NEAR at 10 shards
-   reaches ~372/sec (§7), shard count does not shorten the finality path. More
-   shards would raise throughput while leaving the p95 latency that disqualifies
-   it unchanged — arguably making it worse, since a larger share of traffic
-   crosses shards.
+3. **More shards would not rescue it.** Shard count does not shorten the finality
+   path, and it cannot raise throughput for a single token contract either (§7).
 
 ### The honest caveats on that conclusion
 
 - **§10 explicitly permits a tradeoff answer** rather than a forced winner. NEAR is
-  cheaper ($0.000365 vs $0.0006) and would project higher throughput at mainnet
-  shard count. A defensible write-up reports Polygon as the rule's selection *and*
+  cheaper ($0.000366 vs $0.0006). A defensible write-up reports Polygon as the rule's selection *and*
   states what NEAR wins on.
 - **Polygon Edge is archived software** (read-only since Dec 2024). The rule
   selects it on measured behaviour; the Design Science section has to address
@@ -298,7 +296,7 @@ consensus timing, the rule selects Polygon Edge."*
 | Lightning reliability | Waugh & Holz (2020), arXiv:2006.14358 |
 | Lightning cost | `LIGHTNING_ANALYSIS.md` §3 |
 | Calibration ratios | `analysis/calibration.py` |
-| Shard projection | `analysis/shard_scaling.py` |
+| Shard projection (withdrawn, §7) | `analysis/shard_scaling.py` |
 | Every exclusion | `data/clean/exclusions.log` |
 
 
@@ -311,18 +309,22 @@ further, with the single-endpoint bottleneck relieved:
 
 | Offered | 300 | 400 | 500 | 600 |
 |---|---|---|---|---|
-| Achieved | 290.5 | 202.5 | 108.3 | 96.5 |
+| Achieved | 300.4 | 209.8 | 141.2 | 110.0 |
 
-Polygon falls to a third of peak. It does not degrade gracefully; that
+(Five repeats each; `POLYGON_RPC_BOTTLENECK.md` §5d. These replace the single
+exploratory runs first quoted here.) By the study's rule its limit in that setup is
+**340/sec**.
+
+Polygon falls to 37% of peak. It does not degrade gracefully; that
 conclusion described a region never measured.
 
 **A difference in degree survives and is still worth reporting.** At twice
-peak offered, NEAR delivers ≈7% of its peak and Polygon ≈33%. So NEAR's
+peak offered, NEAR delivers ≈7% of its peak and Polygon ≈37%. So NEAR's
 collapse is roughly five times steeper. But the qualitative contrast — one
 architecture degrading gently while the other falls apart — is not supported.
 
-Polygon's ceiling itself is also re-described: 290.5/sec on four endpoints and
+Polygon's ceiling itself is also re-described: 300.4/sec on four endpoints and
 HALF the validator hardware, against 270.5/sec published on one endpoint. See
 `POLYGON_RPC_BOTTLENECK.md` and ANALYSIS_PLAN.md amendment 14. The
-supplementary runs are exploratory — one run per load — sufficient to show the
-published framing is wrong, insufficient to replace the numbers.
+supplementary runs used smaller machines and a changed measuring setup, so they
+show the published framing is wrong but do not replace the numbers.

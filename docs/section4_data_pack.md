@@ -118,12 +118,12 @@ Waugh and Holz contains **no latency measurement**. What exists:
 | Figure | Method | Source |
 |---|---|---|
 | median 13.12 s "with just one attempt"; 40% under 10 s on a single attempt; 10% needed more than four attempts and over 30 s | 7,659 probe attempts on mainnet (test payments built to fail at the recipient, not real payments) | C. Decker, "c-lightning Plugins 05: Probe Plugin Results", Blockstream blog, 20 Nov 2019 |
-| median 3.36 s over 8,256 probe messages that returned an error (3.93 s excluding timed-out and erring ones); 10 s cutoff | mainnet probing, not payments | S. Tikhomirov, R. Pickhardt, A. Biryukov, M. Nowostawski, "Probing Channel Balances in the Lightning Network", arXiv 2004.00333, 2020 — NOT the Tikhomirov/Moreno-Sanchez/Maffei paper |
+| median 3.36 s over 8,256 probe messages that returned an error (3.93 s excluding timed-out and erring ones); 10 s cutoff | **testnet** probing, not payments | S. Tikhomirov, R. Pickhardt, A. Biryukov, M. Nowostawski, "Probing Channel Balances in the Lightning Network", arXiv 2004.00333, 2020 — NOT the Tikhomirov/Moreno-Sanchez/Maffei paper |
 | rises per hop (testnet: 0.86–1.97 s at 1 hop, 1.99–2.68 s at 2 hops; no 3+ hop route possible); unaffected by amount — found in a local lab network, not testnet | testnet + lab | U. Nisslmueller, K.-T. Foerster, S. Schmid, C. Decker, arXiv 2003.00003 (preliminary version at ICISSP 2020) |
 
-**We found no published p95 or p99**, and both mainnet medians come from probe messages,
-not real payments. Fill the row as "p50 only, 3.36–13.12 s from probe studies; no
-published p95/p99 found". The testbed's own illustrative figure ($200 at 10/sec, two
+**We found no published p95 or p99**, and both medians come from probe messages, not
+real payments; only the 13.12 s one is from mainnet. Fill the row as "p50 only, 13.12 s
+(mainnet probes) and 3.36 s (testnet probes); no published p95/p99 found". The testbed's own illustrative figure ($200 at 10/sec, two
 60-second shake-out runs, with the 10 s warm-up cut): 924 payments, 1.19% failure, p50
 1.510 s, p95 3.555 s, p99 3.997 s — label "small-scale, illustrative, 2 runs". (This pack
 previously gave 1,111 / 1.501 / 3.501 / 3.975, which skipped the warm-up cut.)
@@ -176,7 +176,7 @@ capital."
 | Sustainable throughput at $200 | No figure found in any source | — | Absent |
 | Failure by size | 28.08% at $0.01 → 82.70% at $100; $200 unmeasured | Waugh and Holz | Literature |
 | Node reachability | 35.24% at $0.01 → 4.82% at $100 | Waugh and Holz | Literature |
-| Latency | p50 3.36–13.12 s, from probe messages, not payments; no published p95/p99 found | Decker 2019; Tikhomirov, Pickhardt et al. 2020 | Literature |
+| Latency | p50 13.12 s (mainnet) and 3.36 s (testnet), from probe messages, not payments; no published p95/p99 found | Decker 2019; Tikhomirov, Pickhardt et al. 2020 | Literature |
 | Cost per $200 | $0.0523, routing only | measured hops × 1ML policy | Estimated |
 
 ---
@@ -192,7 +192,7 @@ capital."
 | Validators | **4** (smallest set that tolerates one failure) |
 | Regions | us-east4 (Virginia), asia-south1 (Mumbai), asia-southeast1 (Singapore), europe-west2 (London) — one validator each, mapped to remittance corridors |
 | Instance | n2-standard-8: 8 vCPU / 32 GB / 100 GB disk (CPU and RAM matched to published validator specs; disk deliberately not) |
-| Block gas limit / block time | 30,000,000 — **not** mainnet's: Polygon PoS blocks carried a 160,000,000 limit on 12 Aug 2026 (block 91,888,638). Not a limiting factor here: 30M gas per 2 s block leaves room for ~460 payments/sec after background traffic, above the 340–360 knee / ~2 s (Edge default) |
+| Block gas limit / block time | 30,000,000 — **not** mainnet's: Polygon PoS blocks carried a 160,000,000 limit on 12 Aug 2026 (block 91,888,638). Not a limiting factor here: 30M gas per 2 s block leaves room for ~460 payments/sec after background traffic, above the 340/sec limit / ~2 s (Edge default) |
 | Finality rule | **1 confirmation** — IBFT gives deterministic finality; a committed block is final |
 | Payment type | ERC-20 stablecoin transfer, Solidity 0.8.24 targeting "london" |
 | Benchmarking tool | Custom harness (Caliper rejected), Poisson arrival, concurrent submission |
@@ -279,7 +279,7 @@ spread at 300/sec is overload noise, not a size effect.
 Design: one validator offline at a time (enforced), outages 15–45 s, gaps 20–60 s,
 validator 0 never targeted (it hosts the submission endpoint). About 60 outages (121
 on/off events) across the 15 runs. With 4 validators one outage removes **25%** of the
-network; over the full arm a validator was offline **49.7% of the time** (~12.4% of
+network; over the full arm a validator was offline **49.2% of the measured time** (~12.3% of
 capacity missing on average). The 51% / 13% in METHODOLOGY_LOG come from an early
 43-minute check of 33 outages, not the full arm. This is roughly **130× more
 hostile than real Polygon** — the arm measures sensitivity to validator loss, not expected
@@ -287,9 +287,9 @@ mainnet behaviour.
 
 | Offered | Clean | With node failures | Throughput lost |
 |---|---|---|---|
-| 100 | 100.1/s, 0.00% | 99.4/s [98.9, 99.8], 0.76% | 0.7% |
+| 100 | 100.1/s, 0.00% | 99.4/s [98.9, 99.8], 0.76% | 0.8% |
 | 200 | 200.9/s, 0.00% | 148.4/s [129.4, 167.5], 26.11% | 26.1% |
-| 300 | 270.5/s, 9.97% | 156.2/s [117.3, 192.7], 48.03% | 42.3% |
+| 300 | 270.5/s, 9.97% | 156.2/s [117.3, 192.7], 48.03% | 42.2% |
 
 p95 with failures: 17.51 s / 43.62 s / 51.31 s. Sustainable throughput with failures:
 **100/sec** (down from 200). Range at 300/sec was 93–203/sec across identical runs.
@@ -349,7 +349,7 @@ Say so in the paper.
 
 **Sustainable throughput: 150/sec.**
 
-† The 300/sec cell is excluded from the clean dataset by the pre-registered rule (the
+† The 300/sec cell is excluded from the clean dataset by the rule as amended 9 Aug (the
 sending program's lag *grew* 57–83 ms across each run, against a 50 ms growth limit; the
 rule tests growth, not size) and is reported from the raw
 data as sensitivity data.
@@ -398,8 +398,8 @@ depend on amount. RQ2 must mention this run rather than say "flat everywhere".
 
 ### D5. Node failures (Table 4.12)
 
-Same outage rules as Polygon (15–45 s outages, 20–60 s gaps), but actual downtime was
-lower: a validator was offline ~41% of the time, against ~50% on Polygon. Two asymmetries make NEAR's arm harsher, and both must be
+Same outage rules as Polygon (15–45 s outages, 20–60 s gaps), and the same downtime in
+practice: a validator was offline 50.3% of the measured time, against 49.2% on Polygon. Two asymmetries make NEAR's arm harsher, and both must be
 stated: one outage drops a shard from 2 validators to 1 (Polygon keeps 3 of 4); and a
 NEAR validator that goes offline is **expelled for ~4 hours**, so the network shrinks
 across the arm (not within each run), where a Polygon validator is never removed.
@@ -411,9 +411,9 @@ across the arm (not within each run), where a Polygon validator is never removed
 | 200 | 47.5/s, 76.30% | 0.1/s [0.0, 0.3], 99.95% | ~100% |
 
 p95 with failures: 55.53 s / 57.42 s / 59.75 s. Exploratory low-duty block at 150/sec,
-five runs with validators offline ~12% of the time: 47.9/s [0.6, 107.0], 67.99% failure;
+five runs with validators offline ~15% of the measured time: 47.9/s [0.6, 107.0], 67.99% failure;
 runs delivered 0.0, 0.0, 2.7, 87.4 and 149.3/sec. **The one equal-load comparison:** at 100/sec,
-Polygon lost 0.7% and NEAR lost 31.6%.
+Polygon lost 0.8% and NEAR lost 31.6%.
 
 ### D6. Cost
 
@@ -435,10 +435,10 @@ quoted.
 | Metric | Polygon Edge | NEAR | Lightning |
 |---|---|---|---|
 | Sustainable throughput at $200 | **200/sec** (200.9 [199.7, 201.9]) | **150/sec** (150.1 [149.6, 150.6]) | No figure exists |
-| p50 / p95 / p99 at that load | 3.43 / 4.77 / 6.35 s | 12.43 / 19.20 / 23.25 s (at 2 s blocks) | p50 3.36–13.12 s (lit.); no p95/p99 |
+| p50 / p95 / p99 at that load | 3.43 / 4.77 / 6.35 s | 12.43 / 19.20 / 23.25 s (at 2 s blocks) | p50 13.12 s mainnet, 3.36 s testnet (lit., probes); no p95/p99 |
 | Failure at $200 at that load | 0.00% | 0.15% | 82.70% at $100 (lit.); $200 unmeasured |
 | Cost per $200 | $0.0006 | $0.000366 | $0.0523 routing only (est.) |
-| Throughput lost to node failures, equal load (100/sec) | 0.7% | 31.6% (harsher design, see D5) | Not measured |
+| Throughput lost to node failures, equal load (100/sec) | 0.8% | 31.6% (harsher design, see D5) | Not measured |
 | Recovery | Not removed; speed not measured | Expelled ~4 h | Not measured |
 | Main weakness observed | Measuring single node limited the 300/sec figure; tight headroom under node loss | Single-contract shard bottleneck; node loss | Liquidity at larger sizes |
 | Security assumption | Permissioned IBFT validator set (no bridge tested) | Validator assignment per shard; 2 per shard here (protocol minimum is 1) | Counterparties and routing nodes; locked funds |
@@ -514,3 +514,18 @@ Found by fact-checking the Section 4 draft line by line. Earlier versions of thi
     the §10 decision-rule outcome.
 13. Gave the 100/sec realism-step range as 3.23–4.38 s (4.38 was a faulty run) and said
     every step ran only at 100 and 300/sec (the first step ran all seven rates).
+
+## G. Corrections made 24 Dec 2026
+
+Found while writing `analysis/paper_tables.py`, which recomputes every figure here.
+
+1. Called the Tikhomirov et al. probe study (3.36 s) mainnet. It used Bitcoin testnet only.
+2. Said NEAR validators were offline ~41% of the time against ~50% on Polygon. No definition
+   gives 41%. Counted the same way they were offline 50.3% and 49.2%: effectively equal.
+3. Gave the short-outage NEAR block as ~12% offline. It is 15.4% of the measured windows.
+4. Gave Polygon's node-failure losses as 0.7% and 42.3%, worked out from rounded inputs.
+   From the data they are 0.8% and 42.2%.
+5. Called the rule that excludes NEAR's 300/sec runs pre-registered. It is the rule as
+   **changed on 9 Aug 2026**, after data had been seen. The original rule (sending delay above
+   250 ms) would remove 67 of the 293 published runs: all of Polygon's 300/sec runs, all of
+   NEAR's 200/sec runs, and most node-failure runs. Both headline results pass either rule.

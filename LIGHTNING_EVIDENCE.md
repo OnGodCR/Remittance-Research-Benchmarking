@@ -184,11 +184,17 @@ What exists, all from 2019–2020:
 | Figure | Method | Source |
 |---|---|---|
 | **median 13.12s**; 40% <10s; **10% >30s** | 7,659 probe attempts, 4,431 nodes, mainnet | Blockstream c-lightning probe plugin (Nov 2019) |
-| median 3.36s (3.93s excluding errors); most 1–3 hop routes <10s | 8,256 onions, mainnet | Tikhomirov et al., arXiv 2004.00333 |
+| median 3.36s (3.93s excluding errors); most 1–3 hop routes <10s | 8,256 onions, **testnet** (corrected 24 Dec 2026) | Tikhomirov et al., arXiv 2004.00333 |
 | Additive with hops; **independent of amount**; 0.185s local → ~1.0s per public hop | n=25 per cell, **testnet**, hand-built routes | Nisslmueller et al., ICISSP 2020 |
 
-**The two mainnet medians disagree by 4×** (13.12s vs 3.36s) because they measure
-different things — a full route round-trip with retries versus a single onion.
+**The two medians disagree by 4×** (13.12s vs 3.36s) because they measure different
+things on different networks — a full route round-trip with retries on mainnet,
+versus a single onion on Bitcoin's testnet.
+
+> **Corrected 24 Dec 2026.** This section called the Tikhomirov et al. study a mainnet
+> one. It was not: §3.4 of the paper says its data came only from Bitcoin testnet
+> (experiment dated 26 Feb 2020; 1,974 nodes and 5,884 channels). **The Blockstream
+> probe is therefore the only mainnet latency figure we found.**
 
 **Critically for our decision rule: no p95 or p99 exists anywhere.** Not one source
 publishes any percentile beyond a median and a single decile. **`ANALYSIS_PLAN.md`

@@ -22,7 +22,7 @@ Lightning's success behaviour depends on how many routing paths exist between a 
 | Nodes | 6,010 | 20 |
 | Channels | **19,644** | **51** |
 
-**Roughly 385× fewer channels.** A network with 385× fewer paths does not behave like the real one, and no amount of debugging, hardware or budget within this project closes that gap.
+**Roughly 385× fewer channels on that 1ML count; ~620× fewer on the published 2019 count (see the correction below).** A network with that many fewer paths does not behave like the real one, and no amount of debugging, hardware or budget within this project closes that gap.
 
 > **⚠️ Citation corrected 18 Aug 2026:** the "6,010 nodes / 19,644 channels" figure does NOT appear in Waugh & Holz — zero occurrences in the full text. The paper states **4,826–4,950 nodes and ~31.4–31.8k channels** (Nov 2019). Against our 51 channels the true ratio is **~620x fewer, not 385x** — a stronger argument. 19,644 most likely came from 1ML, which publishes no collection timestamp and disagreed with mempool.space by 40% on 18 Aug 2026 (20,004 vs 33,313 channels). See `LIGHTNING_EVIDENCE.md` §2.
 
@@ -91,13 +91,16 @@ Per amount, after the warm-up cut, over confirmed payments:
 
 | Amount | Confirmed payments | Runs | Mean route length | Fee-charging hops (N−1) |
 |---|---|---|---|---|
-| $10 | 173,449 | 46 | 2.651 | **1.651** |
+| $10 | 116,609 | 28 | 2.603 | **1.603** |
 | $50 | *none — never tested* | 0 | — | — |
 | $200 | 2,162 | 3 | 2.571 | **1.571** |
 | $500 | 3,305 | 2 | 2.772 | **1.772** |
 
 Fees on Lightning are charged by *forwarding* nodes, so a route of N hops has
 N−1 chargers.
+
+*Corrected 24 Dec 2026: the $10 row used to read 173,449 payments over 46 runs, 2.651
+hops and $0.0032, which wrongly included 17 invalidated runs and one unfinished one.*
 
 **Two things this table makes visible that the pooled one hid:**
 
@@ -123,7 +126,7 @@ fee     = per_hop x (that amount's own fee-charging hops)
 
 | Amount | Satoshis | Charging hops | Fee (sat) | **Fee (USD)** | % of value | Superseded |
 |---|---|---|---|---|---|---|
-| $10 | 15,431 | 1.651 | 4.9 | **$0.0032** | 0.032% | $0.0030 |
+| $10 | 15,431 | 1.603 | 4.8 | **$0.0031** | 0.031% | $0.0030 |
 | $50 | 77,157 | *1.571 assumed* | 20.7 | **$0.0134** ⚠️ | 0.027% | $0.0131 |
 | **$200** | 308,628 | 1.571 | 80.7 | **$0.0523** | 0.026% | $0.0509 |
 | $500 | 771,569 | 1.772 | 226.4 | **$0.1467** | 0.029% | $0.1267 |
@@ -158,11 +161,11 @@ Polygon charges for computational work, so its cost is **flat** — $500 costs e
 
 ### Settlement time, clean no-load conditions
 
-$200 payments at 10/sec, 1,111 payments across two runs, 1.0% failure:
+$200 payments at 10/sec, 924 payments across two runs, 1.19% failure (corrected 24 Dec 2026; the earlier 1,111-payment figures skipped the 10-second warm-up cut):
 
 | p50 | p95 | p99 | mean |
 |---|---|---|---|
-| **1.501s** | 3.501s | 3.975s | 1.816s |
+| **1.510s** | 3.555s | 3.997s | 1.897s |
 
 Worth noting this is *slower* than typical Lightning benchmarks, and deliberately so: our nodes are placed on real remittance corridors (US → India, UK → SE Asia), so every payment crosses an ocean. A single-region benchmark would report sub-second times that no real remittance would achieve.
 
