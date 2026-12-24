@@ -15,7 +15,7 @@
 # ---------------------------------------------------------------------------
 set -uo pipefail
 cd "$(dirname "$0")/.."
-P=polygon-project-id
+P="${GCP_PROJECT:?set GCP_PROJECT to your Google Cloud project ID}"
 HOSTS=(ln-host-0 ln-host-1 ln-host-2 ln-host-3)
 ZONES=(us-east4-c asia-south1-a asia-southeast1-a europe-west2-b)
 SSH="gcloud compute ssh --strict-host-key-checking=no --project $P"

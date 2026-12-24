@@ -44,7 +44,7 @@
 
 set -euo pipefail
 
-PROJECT="near-project-id"
+PROJECT="${GCP_PROJECT:?set GCP_PROJECT to your Google Cloud project ID}"
 ZONE="us-east4-c"                 # where near-generator lived; a snapshot can restore anywhere, this is just consistent
 SNAPSHOT="snap-near-generator"
 VM="near-rescue-vm"

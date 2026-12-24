@@ -1,415 +1,217 @@
-# The Polygon ceiling is the RPC endpoint, not the architecture
+# Why Polygon Edge looked slower than it is
 
-**Measured 19 Aug 2026**, on the supplementary cluster in project
-`polygon-project-id`. This finding supersedes part of what
-`RESUME_HERE.md` §3 says about what limits Polygon's throughput, and it needs
-to reach the paper.
+In the main tests, Polygon Edge achieved 270.5 payments per second when 300 were offered, and 9.97% of
+them failed. It was easy to believe that this was the limit of the network. This document explains
+how that turned out to be wrong, what the limit looks like once the problem is fixed, and why the
+new number has to be used carefully.
+
+Everything here was measured on 19 August 2026 on a second Polygon Edge network. It was built the same way as the first, but its four
+validators (the computers that run the blockchain) had 4 processors each and not 8. You can recalculate the
+tables in sections 5d and 5e with `.venv/bin/python -m analysis.paper_tables --only polygon-limit rule-change`.
+
+**The short version:**
+
+- One computer was answering every question about whether payments had settled, and it could not keep up.
+  The blockchain itself was mostly idle.
+- With the questions spread over all four computers, the network achieved 300.4 payments per second
+  with no failures.
+- By the study's throughput rule, the limit in that setup is 340 per second. But payments were very slow at that load,
+  and the five tests behind it only count under a rule that was changed after the study began.
+- The study's main result for Polygon Edge is still 200 per second.
 
 ---
 
-## 1. What was being tested, and what turned up instead
+## 1. What the test was supposed to be about
 
-The supplementary test was meant to answer an auditor's objection: is
-Polygon's measured ~270 payments/sec ceiling a real architectural limit, or an
-artefact of a transaction-queue size we never tuned? The plan was to run the
-same cluster twice with the queue at its shipped size and at eight times that.
+The plan was to answer a completely different question. Polygon Edge keeps a waiting line for payments that have
+not been put into a block yet, and the study had left its length at the default setting. A fair
+objection is that a longer line might have given a better result. So the plan was to test the same network
+with the normal line and with one eight times longer.
 
-Both attempts lost the load level the question lives at. At 300 payments/sec
-the benchmarking program repeatedly fell behind its own schedule and
-auto-invalidated the runs — 7 of 10 in the first attempt, and again after the
-sending machine was doubled from 8 processors to 16.
+This did not work. At 300 payments per second, the program that sends the payments kept falling behind
+its own schedule, and most of those tests were thrown out (7 of 10 in the first attempt). Giving that program's machine twice as many
+processors did not change anything. That was a sign that the problem was somewhere else.
 
-Doubling the sender changing nothing is what prompted measuring where the work
-actually lands.
+## 2. Finding the real problem
 
-## 2. The measurement
+During a live test at 300 per second, all the machines were checked at the same moment to see how busy
+they were:
 
-Taken during a live 300 payments/sec run, sampling `/proc/stat` over 6 seconds
-on every machine at once. Connection counts are established TCP sessions to
-port 8545, the JSON-RPC port.
-
-| Machine | Role | CPU busy | RPC connections |
+| Machine | Its job | How busy | Open connections |
 |---|---|---|---|
-| validator-0 | consensus **and the only RPC endpoint** | **84.1%** | 540 |
-| validator-1 | consensus only | 9.0% | 0 |
-| validator-2 | consensus only | 8.5% | 0 |
-| validator-3 | consensus only | 14.0% | 0 |
-| generator | submits the payments | 12.4% | 540 |
+| Validator 0 | Runs the blockchain **and answers every question** | **84.1%** | 540 |
+| Validator 1 | Runs the blockchain | 9.0% | 0 |
+| Validator 2 | Runs the blockchain | 8.5% | 0 |
+| Validator 3 | Runs the blockchain | 14.0% | 0 |
+| Sending machine | Sends the payments | 12.4% | 540 |
 
-Every machine has 4 processors except the generator, which has 16.
+## 3. What this means
 
-## 3. What it means
+The three validators that only ran the blockchain had almost nothing to do. The one that also answered
+questions was close to its limit. The sending machine, which had been blamed at first, was nearly idle. It only fell
+behind because it was waiting for answers.
 
-The three validators doing only consensus work sit between 8% and 14% busy.
-The one that *also* answers RPC sits at 84%, holding 540 open connections. The
-sending machine — the component the harness blamed — is nearly idle.
+Two things put all of that work on a single computer:
 
-**Consensus is not the constraint. The block gas limit is not the constraint.
-The sending program is not the constraint. One node's RPC service is.**
+1. Every payment was sent to validator 0.
+2. Validator 0 was also the only one asked whether payments had settled. This version of Polygon Edge
+   cannot give the details of a whole block at once, so the program had to look up each payment in a new block
+   separately. At 300 payments per second, that is about 300 extra questions every second on top of the payments.
 
-The harness's "generator saturated" verdict was accurate about the symptom and
-misleading about the cause: its workers fall behind schedule because they are
-blocked waiting on RPC replies, not because they lack processor time. Raising
-the generator to 16 processors was therefore the wrong fix, and it is recorded
-here as a wrong turn rather than quietly dropped.
+(Until 24 December 2026, this document said that every waiting payment was asked about again and again, which would be
+thousands of questions per second. The program's code shows that each payment is only looked up once, after its block appears.
+The 84% reading and the results are not affected by this.)
 
-Two properties of the workload concentrate load on that one node:
+## 4. Why this affects the main results
 
-1. **Every submission goes to a single endpoint.** The harness is configured
-   with one `rpc_url` and all 46 sender wallets submit through it.
-2. **Settlement is checked one payment at a time.** Polygon Edge v1.3.2 does
-   not implement `eth_getBlockReceipts`, so the adapter falls back to polling
-   each payment's receipt individually. At 300/sec with a measured mean
-   settlement of 21.96 s, roughly 6,600 payments are in flight at once, each
-   being polled.
+The main tests used the same setup, with one computer receiving every payment and answering every
+question. That computer had 8 processors in the main tests and only 4 here, but both networks stopped at almost the same point
+(270.5 and about 275 per second). If the blockchain had been the limit, better machines should have helped.
 
-So the node must serve ~300 submissions/sec *plus* thousands of receipt
-lookups/sec, while also producing and validating blocks, on 4 processors.
+So the 270.5 is a real measurement of that setup, but it does not describe the limit of the sidechain design.
 
-## 4. Why this matters to the published result
+One detail is important for anyone quoting this. The 84% reading comes from this second network. Nobody measured
+how busy each computer was during the main tests, so for those the same problem is a conclusion and not a direct
+observation.
 
-The published Phase 2 sweep used the **same single-endpoint design**, with
-validator-0 on 8 processors instead of 4. The structural bottleneck was
-therefore present there too — with twice the capacity, which is consistent
-with the published ceiling (~270/sec) landing near this cluster's (~266/sec)
-despite half the processors. A limit set by consensus or by the gas limit
-would have been expected to scale with processor count. This one did not.
+## 4b. Signs of the same problem in the main tests
 
-**The claim that Polygon's ~270 payments/sec is an architectural ceiling is
-not currently supported.** It may instead be the throughput of one Polygon
-Edge node's JSON-RPC service under a receipt-polling workload. Until that is
-separated, the number should be described as *the measured throughput of this
-deployment*, not as a property of the sidechain architecture.
+The main tests did have a warning sign. The delay of the sending program (how late it sent a payment compared with
+its schedule) was much worse at 300 per second:
 
-This is the auditor's objection landing, just not where anyone expected: the
-suspect setting was the transaction queue, and the actual constraint was the
-endpoint in front of it.
-
-## 4b. What the PUBLISHED dataset shows when you look for the same strain
-
-Two checks were run against the study's own database, 19 Aug 2026.
-
-**First, the saturation rule was re-applied to all 498 runs in the study.**
-Zero verdicts changed. The criterion has been applied uniformly and the
-published dataset is internally consistent under it. No published run is
-invalid on this measure.
-
-**Second, absolute scheduling lag was measured, not just its growth.** The
-rule tests whether lag GROWS across a run, deliberately: lag that is large but
-steady shifts every submission by the same offset and does not reduce the
-offered rate, whereas lag that grows means the sender is losing ground. That
-logic is sound. But it means a run can sit permanently far behind schedule and
-still pass.
-
-Published `phase-2-full-stack` runs, valid, $200:
-
-| Offered | Runs | Lag growth | **Absolute p95 lag** |
-|---|---|---|---|
-| 200/sec | 32 | 0.0 ms | **63.8 ms** |
-| 300/sec | 30 | 0.6 ms | **562.8 ms** |
-
-At 300/sec the published runs were submitting roughly **half a second behind
-schedule**, nearly nine times the lag at 200/sec, while passing the growth
-test with 0.6 ms to spare.
-
-This does **not** invalidate them. The rule was pre-registered, it was applied
-correctly, and changing a rule after seeing which runs it would exclude is the
-exact practice the analysis plan exists to prevent. The figures reproduce: the
-published 270.5/sec at 300 offered recomputes from the raw database to 270.5.
-
-What it does show is that the published 300/sec runs were measured on an
-instrument under visible strain, and that the strain appears exactly where
-this document says the bottleneck is. Taken with the direct measurement in
-§5b, the three numbers line up:
-
-| Configuration | Validators | Endpoints | Achieved at 300 offered |
-|---|---|---|---|
-| Published | 8 processors | 1 | 270.5/sec (p95 lag 563 ms) |
-| Tonight | 4 processors | 1 | 274.9/sec (saturated, invalid) |
-| Tonight | 4 processors | 4 | **290.5/sec** (p95 lag ~0) |
-
-Halving the validators changed nothing. Spreading the settlement checks
-changed everything. That is the signature of a limit that lives in one node's
-request service rather than in consensus or block capacity.
-
-## 5. The test that would settle it
-
-Spread submissions and receipt polling across all four validators' RPC
-endpoints instead of one, and re-measure the ceiling.
-
-- **If throughput rises materially**, the published ceiling is a deployment
-  artefact and must be re-stated. The architecture's real ceiling is higher
-  and still unmeasured.
-- **If it does not rise**, the constraint is downstream of the endpoint —
-  consensus or execution — and the published framing is safe.
-
-This needs a change to the harness, which currently accepts a single
-`rpc_url`. That is a change to the measuring instrument mid-study and must be
-recorded as such: any run using multiple endpoints is not directly comparable
-with the published single-endpoint runs, which is precisely why the comparison
-has to be run on one cluster with both configurations.
-
-## 5b. RESULT — measured 19 Aug 2026, and it is worse than expected
-
-The test in §5 was run. Same cluster, same load, minutes apart, changing only
-where settlement checks are sent.
-
-| Settlement checks via | Achieved | Failures | Schedule slip | Valid |
-|---|---|---|---|---|
-| 1 node (the published method) | 274.9/sec | 8.3% | **+228.6 ms** | **no — saturated** |
-| 4 nodes | **290.5/sec** | **3.1%** | **+0.3 ms** | yes |
-
-Two things happened together. The saturation disappeared -- a 760-fold
-improvement in schedule slip, turning an invalid run into a clean one -- and
-throughput rose while failures fell by nearly two thirds.
-
-**On 4-processor validators, this beats the published 270.5/sec measured on
-8-processor ones.** The published figure was substantially a measure of how
-fast one node can answer questions about payments, not of how fast the
-sidechain can settle them.
-
-### And the ceiling is a cliff, not a plateau
-
-With the bottleneck removed, the load ramp was pushed past 300 for the first
-time. Every run below kept its schedule (slip ≈ 0), so these describe the
-chain, not our tooling. One run each -- exploratory, enough to locate the
-knee, not enough to publish.
-
-| Offered | Achieved | Refused at the door | Accepted then stuck |
-|---|---|---|---|
-| 300 | **290.5** | 0 | 2,758 |
-| 400 | 202.5 | 1,153 | 58,304 |
-| 500 | 108.3 | 44,932 | 72,950 |
-| 600 | 96.5 | 87,121 | 63,885 |
-
-Polygon peaks near 290/sec and then **collapses to a third of that**. It does
-not degrade gently.
-
-**This contradicts one of the paper's headline comparisons.** `RESUME_HERE.md`
-§3 and `COMPARISON.md` state that Polygon degrades gracefully past its knee
-while NEAR collapses, and present that contrast as the more interesting
-finding than either ceiling. That contrast was drawn from a ramp that stopped
-at 300/sec -- which is Polygon's knee, not past it. "Graceful degradation past
-the knee" was a claim about a region that had never been measured.
-
-Both architectures collapse. NEAR's collapse is still steeper (to about 7% of
-peak at twice peak offered, against Polygon's 33%), so a real difference in
-degree survives, but "graceful versus catastrophic" does not.
-
-### The failure mechanism also shifts with load
-
-At 300/sec every failure is a payment accepted and then left unsettled, with
-zero refusals. As load rises the mix inverts: by 600/sec most payments are
-refused at the door. That is the queue filling up -- first the node accepts
-everything and cannot keep up, then the queue saturates and it starts turning
-work away.
-
-Note this differs from the published single-endpoint finding that *every*
-failure was a submission rejection. Relieving the bottleneck lets more
-payments in, which converts refusals into stuck payments. The measurement
-method changes which failure mode is observed, and that must be stated
-whenever either failure mode is reported.
-
-## 5c. A SECOND drift: the chain gets slower as it grows
-
-Noticed 19 Aug 2026 while the repeated measurement was running. The 400/sec
-runs, in the order they were measured on one continuously-running chain:
-
-| Order | Achieved | Chain size when run |
+| Offered (per second) | How much the delay grew during a test | Typical worst delay (p95) |
 |---|---|---|
-| 1st (repeat 0) | 241.3/sec | smaller |
-| 2nd (repeat 1) | 232.2/sec | ~1.2 GB |
-| 3rd (repeat 2) | **173.7/sec** | ~1.3 GB, 12,600 blocks |
+| 200 | 0.0 ms | 63.8 ms |
+| 300 | 0.6 ms | **562.8 ms** |
 
-All three runs held their schedule (slip under 0.3 ms), so this is the chain,
-not our tooling.
+At 300 per second the program was more than half a second late, but it was late by the same amount the whole time. The final rule
+only throws out a test if the delay keeps growing, so these tests were kept. They were not changed afterwards, since
+changing a rule because of the tests it would remove is exactly what the locked rules are there to prevent.
 
-**State growth was the first explanation, and the next data point weakened
-it.** If a growing chain were the driver, every load level should drift down
-together. Measured across the same three repeats:
+## 5. The test that settled it
 
-| Offered | Repeat 0 | Repeat 1 | Repeat 2 | Spread |
+The solution was simple. The same network was tested again a few minutes apart, and the only thing that changed was where the
+questions about payments went. In one version they all went to one validator, and in the other they were spread
+over all four. The payments themselves were still all sent through validator 0 in both versions.
+
+## 5b. The first result
+
+The first attempt was one test of each kind, at 300 per second:
+
+| Questions answered by | Achieved | Failed | Growth in delay | Usable? |
 |---|---|---|---|---|
-| 400/sec | 241.3 | 232.2 | 173.7 | **28%** |
-| 500/sec | 145.9 | 155.1 | 146.8 | **6%** |
+| 1 validator | 274.9 per second | 8.3% | 228.6 ms | No |
+| 4 validators | 290.5 per second | 3.1% | 0.3 ms | Yes |
 
-500/sec is steady across the same chain growth that supposedly cost 400/sec a
-quarter of its throughput. So growth is not doing the work, and the honest
-reading is that **400/sec sits right at the cliff edge, where the system is
-unstable and outcomes scatter**. 500/sec is far enough past it to be reliably
-broken, and 300/sec is comfortably below it -- both reproduce tightly.
+This was also the first time that the load was pushed past 300. Polygon Edge collapsed, going from about 290 per second
+to under 100 at the highest load. Up to then, this project had said that Polygon Edge slows down gently while
+NEAR collapses. That claim was withdrawn the same day, because it was about a range that had never been tested.
 
-That is itself worth reporting: the region immediately past the knee is not
-just lower, it is *less predictable*, which for a payment system is arguably
-the worse property. An operator can plan around a firm ceiling; a ceiling that
-varies 28% run to run is much harder to size for.
+## 5c. Is the network getting slower as it grows?
 
-**What this protects and what it does not.**
+A blockchain gets longer with every block, so it might slow down over time. Three tests at 400 per second
+seemed to show this (241.3, then 232.2, then 173.7). But the tests at 500 per second, which ran in between, stayed steady (145.9, 155.1,
+146.8). If the length of the chain were the reason, both should have dropped. The better explanation
+is that 400 per second is right at the edge, where the network is unstable and the result is partly
+luck.
 
-The one-endpoint versus four-endpoint comparison is SAFE: the two arms
-alternate *within* each repeat, minutes apart on a chain of essentially the
-same size, so growth affects both equally and cancels. That is the same
-property that made the alternating design worth the extra restarts.
+This also means that results at the edge should be given as a range. An average would hide the fact that the same test can
+turn out very differently.
 
-The collapse curve should be reported as a RANGE, not a mean, at least at
-400/sec. Averaging the three figures into "216/sec" would hide a 28% spread
-that is a property of the system rather than measurement noise.
+## 5d. The full test, with 5 repeats
 
-**And it bears on the published study.** The published sweep ran 140 runs on
-one continuously-growing chain, in a fixed low-to-high load order. So its
-high-load runs were measured last, on the biggest chain, immediately after the
-heaviest preceding step. Three separate mechanisms therefore push the
-published 300/sec figure DOWN relative to what the architecture can do:
+**First, a check at 200 per second.** Nothing is overloaded at this load, so both versions should give
+the same answer. They did:
 
-1. every settlement check funnelled through one node (§2-§5b),
-2. no drain between runs, so each inherited the previous queue (see the note
-   in `scripts/run_endpoint_ab.sh`),
-3. chain-state growth over the sweep -- plausible but NOT demonstrated here;
-   the 400/sec scatter that first suggested it is better explained by
-   instability at the cliff edge, since 500/sec stayed steady across the same
-   growth.
-
-None of them were errors at the time -- they are ordinary consequences of
-running a long sweep on one chain, and every benchmark of this kind has them.
-They matter because the number produced was then described as an architectural
-ceiling.
-
-## 5d. THE REPEATED MEASUREMENT — 5 repeats, computed from the raw data
-
-The §5b result was one run per condition. This is the repeated version, 35
-runs collected 19 Aug 2026, every figure recomputed from
-`data/raw/all_runs_raw.parquet` under the pre-registered rules (10-second
-warm-up discarded, success means settled within 60 seconds) rather than read
-off the console.
-
-### The control did its job
-
-| 200/sec | Valid runs | Achieved | Range | Failures |
-|---|---|---|---|---|
-| One endpoint | 5 | 200.9 | 198.7–202.5 | **0.00%** |
-| Four endpoints | 5 | **200.9** | **198.7–202.5** | **0.00%** |
-
-Identical means, identical ranges, zero failures on both sides. At a load
-where nothing is under strain, the two arms are indistinguishable — which is
-the only thing that makes the 300/sec difference interpretable.
-
-That control failed twice during collection and both failures were bugs of
-ours, not the chain's: receipt lookups racing ahead of block propagation, and
-a run starting before the previous one's queue had drained. Neither would have
-been visible without a check that could fail.
-
-### At 300/sec the single endpoint produces no usable measurement at all
-
-| 300/sec | Valid runs | Invalid | Achieved | Failures |
-|---|---|---|---|---|
-| One endpoint | **0** | **6** | — | — |
-| Four endpoints | **5** | 1 | **300.4** (298.3–302.2) | **0.00%** |
-
-Every single-endpoint run at 300/sec auto-invalidated: the sending program
-fell 272–709 ms behind its own schedule, against a 50 ms limit, in all five
-repeats. Four endpoints held 0.1–0.2 ms every time.
-
-**Where both arms produced a number before invalidation, that number was
-identical** — 299.7, 301.1, 298.5, 300.7, 302.0 in matched pairs, with zero
-failures on both sides. The chain was never the constraint at this load. Only
-our ability to observe it was.
-
-**300.4 payments/sec with zero failures, on 4-processor validators, against
-the published 270.5/sec with 9.97% failures on 8-processor ones.**
-
-### The collapse, five repeats each
-
-| Offered | Achieved | Range | Failures |
+| Questions answered by | Usable tests | Achieved | Failed |
 |---|---|---|---|
-| 300 | **300.4** | 298.3–302.2 | 0.00% |
-| 400 | 209.8 | 166.0–236.2 | 47.4% |
-| 500 | 141.2 | 134.6–153.0 | 63.8% |
-| 600 | 110.0 | 101.0–119.9 | 69.3% |
+| 1 validator | 5 | 200.9 (198.7 to 202.5) | 0.00% |
+| 4 validators | 5 | 200.9 (198.7 to 202.5) | 0.00% |
 
-Peak is at or above 300; at twice that offered load the chain delivers 110/sec
-— **37% of peak**. Polygon collapses. The knee is somewhere between 300 and
-400 and is being measured separately.
+**Then at 300 per second:**
 
-Note the ranges. 300/sec reproduces within 1.3%, and 400/sec within 34%. The
-region immediately past the knee is not merely slower but markedly less
-predictable, which for a payment system is the harder property to design
-around: an operator can size for a firm ceiling, not for one that varies by a
-third between identical runs.
-
-## 5e. WHERE THE KNEE ACTUALLY IS — 20 runs, 5 repeats per step
-
-Every published statement puts Polygon's knee at 300 payments/sec. That was
-never measured as a knee: 300 was simply the top of the pre-registered ramp,
-so it is the last point before the data stops, not the point where the
-architecture stops. With the endpoint bottleneck removed, 300/sec turned out
-to be comfortably clean, so the knee had to be found rather than assumed.
-Reproduce with `analysis/paper_tables.py --only polygon-limit`.
-
-Measured 19 Aug 2026, four endpoints, 5 repeats each, computed from
-`data/raw/all_runs_raw.parquet` under the pre-registered rules:
-
-| Offered | Achieved | Range | Mean failures | Worst run |
+| Questions answered by | Usable tests | Thrown out | Achieved | Failed |
 |---|---|---|---|---|
-| **320** | **320.5** | 319.0–322.3 | **0.00%** | **0.00%** |
-| 340 | 337.9 | 331.5–340.1 | 0.70% | 2.61% |
-| 360 | 286.2 | **242.5–351.4** | 20.44% | 32.63% |
-| 380 | 234.9 | 191.4–276.6 | 38.27% | 49.92% |
+| 1 validator | 0 | 6 | No usable result | |
+| 4 validators | 5 | 1 | **300.4 (298.3 to 302.2)** | **0.00%** |
 
-**320/sec is the highest load that is reliably perfect**: five runs, zero
-failed payments in any of them, throughput within 3.3/sec across repeats.
+With one validator answering, the sending program fell 272 to 709 milliseconds further behind during every test, and
+the rule allows 50. With four, it stayed within 0.2 milliseconds.
 
-**340/sec still works but is no longer perfect** — 0.70% of payments lost on
-average, and one repeat lost 2.61%.
+**And above 300 per second, with four validators answering:**
 
-**360/sec is where it becomes a coin flip.** Across five identical runs
-throughput ranged from 242.5 to 351.4 — a **45% swing at the same offered
-load** — with failures from a few percent to a third. One repeat nearly kept
-up; two lost a third of everything.
+| Offered (per second) | Achieved | Lowest to highest test | Failed |
+|---|---|---|---|
+| 300 | **300.4** | 298.3 to 302.2 | 0.00% |
+| 400 | 209.8 | 166.0 to 236.2 | 47.4% |
+| 500 | 141.2 | 134.6 to 153.0 | 63.8% |
+| 600 | 110.0 | 101.0 to 119.9 | 69.3% |
 
-**380/sec is reliably broken**, though still noisy.
+At 600 per second, the network achieved only 37% of what it managed at 300.
 
-### The shape matters more than the number
+## 5e. Where the limit is
 
-An earlier note in this document called the knee "a sharp cliff" on the
-strength of one repeat. Five repeats show something different and more useful:
-there is no clean threshold. There is a **band from roughly 340 to 380 where
-behaviour becomes unpredictable**, sitting between a deterministic clean
-region below and a deterministic broken region above.
+The main tests stopped at 300 per second, because that was the highest load in the plan. Since 300 turned out to be
+fine, another 20 tests were run to find where things actually start to go wrong:
 
-For a remittance system that band is the dangerous part. A benchmark run once
-at 360/sec could report 351/sec and 2% failures — which reads as healthy — or
-242/sec and 33% failures, which reads as collapse. Both are true. An operator
-sizing capacity from a single measurement in that region would be badly
-misled, in either direction.
+| Offered (per second) | Achieved | Lowest to highest test | Failed (average) | Failed (worst test) | Median wait | p95 wait |
+|---|---|---|---|---|---|---|
+| 300 | 300.4 | 298.3 to 302.2 | 0.00% | 0.00% | 4.80 s | 9.03 s |
+| **320** | **320.5** | 319.0 to 322.3 | **0.00%** | **0.00%** | 12.45 s | 28.62 s |
+| **340** | **337.9** | 331.5 to 340.1 | 0.70% | 2.61% | 21.85 s | 53.00 s |
+| 360 | 286.2 | 242.5 to 351.4 | 20.44% | 32.63% | 20.61 s | 56.92 s |
+| 380 | 234.9 | 191.4 to 276.6 | 38.27% | 49.92% | 14.31 s | 55.50 s |
 
-**Revised headline for the paper.** By the study's rule (at least 90% achieved,
-under 5% failed) the limit on this cluster is **340 payments/sec**: 337.9
-achieved, 0.70% failed. **320/sec is the highest load with zero failures.**
-Above 340 it becomes unstable. The published figure of 270.5/sec with 9.97% failures at
-300 offered describes the single-endpoint measurement setup, not the
-architecture. These are 4-processor validators against the published 8, so the
-absolute numbers are this deployment's, but they are a floor rather than a
-ceiling: better hardware would not be expected to do worse.
+(The row for 300 comes from the tests in section 5d. The p95 wait is the time that 95% of successful payments beat.)
 
-## 6. What is NOT affected
+- **320 per second** is the highest load where every payment went through.
+- **340 per second** is the limit by the study's throughput rule, which asks for at least 90% achieved and
+  fewer than 5% failed.
+- **360 per second** is unpredictable. One test achieved 351.4 and another only 242.5, with the same
+  settings. Somebody who ran a single test here could have concluded almost anything.
 
-- The 100/sec and 200/sec runs, in both queue settings, completed cleanly with
-  zero failures and no scheduling lag. Nothing about them is in question.
-- The **kind** of failure still tracked the queue size in every valid run:
-  at the shipped size, payments were refused at submission; at eight times the
-  size, payments were accepted and then timed out unsettled. That is about
-  what the node does with what it receives and does not depend on the ceiling
-  question.
+## 5f. Two warnings about the 340 figure
 
-## 7. A selection problem in the queue experiment, recorded for completeness
+Both of these were found on 24 December 2026, by going back through the payment records.
 
-Even setting the bottleneck aside, the queue comparison had a flaw worth
-stating. The enlarged queue accepts payments the default queue refuses — that
-is its entire purpose. Accepted payments are then polled for settlement. So
-the enlarged arm imposes strictly more RPC load than the default arm, and is
-therefore more likely to trigger the saturation rule and be excluded.
+**Payments were slow.** The network was keeping up at 340 per second, but only just. The typical payment took almost 22
+seconds, and one in twenty took more than 53 seconds. The study's rule for recommending a network asks
+for a p95 under 10 seconds. Of the loads from 300 up, only 300 per second meets that. So the 340 figure says how
+many payments fit through, and it should not be read as a load that somebody would want to run.
 
-**The treatment influences the probability of exclusion.** Comparing the
-survivors is biased, and no amount of repeats fixes it. The queue question
-cannot be answered by this design while the RPC endpoint is the constraint —
-which is a further reason to fix the endpoint first.
+**The tests only count under the changed rule.** The original rule, from 7 August, threw out a test if the p95 delay of the
+sending program was above 250 milliseconds. On 9 August it was replaced by the rule about growing
+delay. Here is what the original rule would have done:
+
+| Offered (per second) | p95 delay, lowest to highest test | Tests passing the original rule |
+|---|---|---|
+| 200 | 9.7 to 9.9 ms | 5 of 5 |
+| 300 | 126.1 to 291.2 ms | 3 of 5 |
+| 320 | 344.7 to 430.9 ms | 0 of 5 |
+| 340 | 382.8 to 457.7 ms | 0 of 5 |
+| 360 | 334.7 to 436.2 ms | 0 of 5 |
+| 380 | 371.3 to 431.1 ms | 0 of 5 |
+
+The delay was steady in all of these tests, so the right number of payments was still being sent. But anyone who
+prefers the original rule would have no result at 320 or 340 at all, and only three tests at 300. For
+that reason, the 340 figure should always be mentioned together with the rule change. The main result of
+200 per second passes both rules.
+
+## 6. What is not affected
+
+- The main results at 200 per second and below. They had no failures and very little delay.
+- The conclusion that Polygon Edge is the recommended network. That is based on the 200 per second
+  result.
+
+These tests used smaller machines than the main ones, so better hardware would probably not do worse. That is why
+the numbers here are described as a minimum. Nobody has tested it on full-size machines, though.
+
+## 7. Why the question about the waiting line has no answer
+
+The original question could not be answered with this setup, even after everything above. A longer line accepts more payments. Every
+accepted payment then has to be asked about, which creates more work for the overloaded computer, and that
+makes the test more likely to be thrown out. The setting being tested would be changing which tests survive, so comparing the
+survivors would not be fair. More repeats would not fix that.
+
+What did show up in the usable tests is that the line changes how payments fail. With the normal line, payments were
+turned away immediately. With the longer one, they were accepted and then ran out of time.

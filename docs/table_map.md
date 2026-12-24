@@ -1,54 +1,59 @@
 # Which script and data file is behind each table
 
-Table numbers follow `docs/archive/section4_final.md`. If the paper numbers a table differently, match on
-its title.
+This page is for anyone who wants to check a specific number in the paper. For every table it says which command
+recalculates it and which file the data comes from.
 
-`analysis/paper_tables.py` recomputes every measured table from the payment records and compares
-it with the published figures. To check one table:
+The table numbers are the ones used in the paper. If a later version of the paper numbers them differently, go by the title of the table.
+
+The script `analysis/paper_tables.py` recalculates every measured table from the payment records and compares the outcome with
+the published numbers. To check only one table, add its number:
 
 ```bash
 .venv/bin/python -m analysis.paper_tables --only 4.7
 ```
 
-In the last column, **clean** is `data/clean/all_runs_clean.parquet` and the raw parts are in
-`data/raw/parts/`. A *phase* is the label each group of tests carries in the data.
+Two words in the tables below need an explanation. **Clean** means the file `data/clean/all_runs_clean.parquet`, which holds
+the tests that the results are built from. A **phase** is the label that each group of tests has in the data. Names that start with
+`raw-` are files in `data/raw/parts/`.
 
-## Measured tables
+## Tables that were measured in this study
 
-| Table | What it shows | Check with `--only` | Data |
+| Table | What it shows | Use `--only` with | Data |
 |---|---|---|---|
-| 4.3 | Lightning routing fees | `4.3` | `raw-lightning`, all four Lightning phases. Fee policy: `LIGHTNING_EVIDENCE.md` |
-| 4.6 | Polygon as realism was added | `4.6` | `raw-polygon-02`: phases `phase-2-step1-pilot`, `step0-baseline-hw`, `step1-impairment`, `step3-background`, `step4-adversarial` |
-| 4.7 | Polygon by load | `4.7` | clean |
-| 4.8 | Polygon failures by payment size | `4.8` | clean |
-| 4.9 | Polygon with a validator offline | `4.9` | clean, `data/reference/node_events.csv` |
-| 4.11 | NEAR by load | `4.11` | clean; the 300/sec row is in `raw-near` because a rule excludes it |
-| 4.12 | NEAR failures by payment size | `4.12` | clean |
-| 4.13 | NEAR with a validator offline | `4.13` | clean, `data/reference/node_events.csv` |
-| 4.14 | Summary of all three | `4.7 4.9 4.11 4.13 costs` | as above |
-| 4.15 | Private networks against mainnet | `4.15` | clean; mainnet readings in `data/reference/mainnet_pricing.json`, method in `analysis/calibration.py` |
+| 4.3 | Lightning routing fees | `4.3` | `raw-lightning`, all four Lightning phases. The fee rates are in [LIGHTNING_ANALYSIS.md](results/LIGHTNING_ANALYSIS.md) |
+| 4.6 | Polygon Edge as more realistic conditions were added | `4.6` | `raw-polygon-02`, phases `phase-2-step1-pilot`, `step0-baseline-hw`, `step1-impairment`, `step3-background` and `step4-adversarial` |
+| 4.7 | Polygon Edge at each load | `4.7` | Clean |
+| 4.8 | Polygon Edge failures by payment size | `4.8` | Clean |
+| 4.9 | Polygon Edge with one validator offline at a time | `4.9` | Clean, and `data/reference/node_events.csv` |
+| 4.11 | NEAR at each load | `4.11` | Clean. The row for 300 per second is in `raw-near`, because a rule left it out of the clean file |
+| 4.12 | NEAR failures by payment size | `4.12` | Clean |
+| 4.13 | NEAR with one validator offline at a time | `4.13` | Clean, and `data/reference/node_events.csv` |
+| 4.14 | Summary of all three networks | `4.7 4.9 4.11 4.13 costs` | The same as the tables above |
+| 4.15 | The private networks compared with the real ones | `4.15` | Clean. The readings from the real networks are in `data/reference/mainnet_pricing.json`, and the method is in `analysis/calibration.py` |
 
-## Measured figures that are in the text, not in a table
+## Measured numbers that are in the text and not in a table
 
-| Figure | Section | Check with `--only` | Data |
+| Number | Section | Use `--only` with | Data |
 |---|---|---|---|
-| Polygon's 340/sec limit; 300.4/sec achieved; drop to 37% of peak at 600/sec | 4.2.3 | `polygon-limit` | `raw-polygon-01` phase `phase-6-knee`; `raw-polygon-02` phase `phase-6-endpoints-four` |
-| Cost per payment | 4.2.6, 4.3.6 | `costs` | clean; prices in `data/reference/mainnet_pricing.json` and `data/reference/calibration_2026-08-09.md` |
-| NEAR re-test on 23 August, and faster blocks | 4.3.2 | `near-retest` | `data/near_supplementary/c_raw.parquet` |
-| What the exclusion-rule change of 9 August affects | not yet in the paper | `rule-change` | clean |
+| Polygon Edge's limit of 340 per second, the 300.4 per second, and the drop to 37% at 600 per second | 4.2.3 | `polygon-limit` | `raw-polygon-01`, phase `phase-6-knee`, and `raw-polygon-02`, phase `phase-6-endpoints-four` |
+| Cost per payment | 4.2.6 and 4.3.6 | `costs` | Clean. The prices are in `data/reference/mainnet_pricing.json` and `data/reference/calibration_2026-08-09.md` |
+| NEAR's second round of tests, and faster blocks | 4.3.2 | `near-retest` | `data/near_supplementary/c_raw.parquet` |
+| What changed because of the rule change on 9 August | 6.5 | `rule-change` | Clean, plus the two files used for `polygon-limit` |
 
-## Tables with nothing to recompute
+## Tables that cannot be recalculated
+
+These are either quotes from published research or descriptions of the setup, so there is nothing to calculate.
 
 | Table | What it shows | Source |
 |---|---|---|
-| 4.1 | Lightning testbed against the live network | Our counts: `METHODOLOGY_LOG.md`. Live network: Waugh and Holz (2020) |
-| 4.2 | Lightning success by payment size | Waugh and Holz (2020), quoted in `LIGHTNING_EVIDENCE.md` |
-| 4.4 | Lightning evidence against the planned measures | `LIGHTNING_EVIDENCE.md`; its cost row is Table 4.3 |
-| 4.5 | Polygon setup | `METHODOLOGY_LOG.md`, `terraform/`, `scripts/inject_impairment.sh` |
-| 4.10 | NEAR setup | `METHODOLOGY_LOG.md`, `terraform/`, `scripts/inject_impairment_near.sh` |
+| 4.1 | The private Lightning network compared with the real one | This study's counts are in `METHODOLOGY_LOG.md`. The real network is from Waugh and Holz (2020) |
+| 4.2 | Lightning's success rate by payment size | Waugh and Holz (2020), also in `LIGHTNING_EVIDENCE.md` |
+| 4.4 | What is known about Lightning for each planned measurement | `LIGHTNING_EVIDENCE.md`. The cost row comes from Table 4.3 |
+| 4.5 | How Polygon Edge was set up | `METHODOLOGY_LOG.md`, `terraform/` and `scripts/inject_impairment.sh` |
+| 4.10 | How NEAR was set up | `METHODOLOGY_LOG.md`, `terraform/` and `scripts/inject_impairment_near.sh` |
 
-## Two wider checks
+## Two checks that cover everything
 
-- `analysis/verify_clean.py` applies the exclusion rules to the raw data again and confirms that
-  the result is the published clean file.
-- `analysis/results.py` prints every combination of network, amount and load, with 95% intervals.
+- `analysis/verify_clean.py` starts from the raw data, applies the exclusion rules again, and checks that this gives the
+  published clean file.
+- `analysis/results.py` prints every combination of network, payment size and load, with 95% ranges.

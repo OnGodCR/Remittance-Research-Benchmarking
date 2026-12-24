@@ -1,41 +1,33 @@
-# The raw dataset
+# The raw data
 
-`all_runs_raw.parquet` is the canonical raw file: every payment from every run,
-nothing removed, invalidated runs included and flagged. It is **not stored in
-the repository directly** — GitHub hard-rejects any single large-file-storage
-object over 2 GiB, and this file passed that at 610 runs and 24.6 million
-payments. It is not a quota that can be raised.
+This folder holds every payment from every test in the study, 24,565,581 in total. Nothing has been removed. Tests that
+were left out of the results are here too, with a flag that marks them.
 
-It is stored **split across `parts/` instead**, and rebuilt on demand:
+## Why it is split into parts
+
+All of this used to be one file called `all_runs_raw.parquet`. GitHub does not accept any single file above 2 GB, and
+this one grew past that. It is now stored as five smaller files in the `parts/` folder. The split is by network first, so that somebody who only
+wants to check NEAR does not have to download Polygon Edge as well. Polygon Edge was still too large, so it has two parts.
+
+The scripts that recalculate the paper's tables read the parts directly, so you do not have to do anything. If you want the single file
+back, this command puts it together (it needs about 3 GB of disk space):
 
 ```bash
 .venv/bin/python -m analysis.rebuild_raw
 ```
 
-That writes `all_runs_raw.parquet` back, and every script that expects the one
-canonical file keeps working unchanged.
-
-To go the other way after new runs are exported:
+This one does the opposite. It is only needed after new tests have been added:
 
 ```bash
 .venv/bin/python -m analysis.split_raw
 ```
 
-## Nothing was removed
+## How to check that nothing is missing
 
-Every row of the raw file is in exactly one part, and the split refuses to
-finish if the counts do not add up. `parts/manifest.csv` lists which
-architecture and phase live in which part, with row counts, so a reviewer can
-check the arithmetic without opening a single data file.
+Every row is in exactly one part, and the script that splits the file stops if the numbers do not add up. The file
+`parts/manifest.csv` lists which tests are in which part and how many rows they have, so anybody can add them up.
 
-Downsampling was never an option. The point of keeping raw beside clean is
-that a reviewer can see the untouched data and verify that nothing inconvenient
-was quietly dropped.
+Making the file smaller by keeping only some of the payments was never an option. The whole reason for publishing the raw data next to the
+clean data is that a reader can compare the two and see that no inconvenient result was dropped.
 
-## Why the parts are split the way they are
-
-By architecture first, because that is how people actually read this — someone
-checking the NEAR chapter should not have to download Polygon. Where one
-architecture is too large on its own, its phases are packed into numbered parts
-under a size target. The rule is automatic rather than a hand-written list, so
-it keeps working as the dataset grows.
+What each column means is explained in [data_dictionary.md](../../docs/data_dictionary.md).

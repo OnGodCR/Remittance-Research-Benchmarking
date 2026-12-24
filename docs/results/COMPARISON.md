@@ -1,330 +1,301 @@
-# Cross-Architecture Comparison — the measured evidence
+# All three networks side by side
 
-**Built 13 August 2026 from `data/clean/all_runs_clean.parquet`.**
+This document puts the results for Polygon Edge (a sidechain), NEAR (sharding) and Lightning
+(off-chain) next to each other, and says how much each number can be trusted. It is the best place to
+start if you want the findings without reading the whole paper. The numbers for Polygon Edge and NEAR
+come from this study's own payment records, and anyone can recalculate them with
+`analysis/paper_tables.py` (the README explains how).
 
-> ## What this document is, and what it is not
->
-> **This is the evidence table, not the argument.** Phase 6 — interpreting these
-> numbers and selecting a recommended architecture — is the paper's central
-> contribution and is Angad's work. This file assembles what was measured, states
-> what each number rests on, and flags where the three columns are **not the same
-> kind of evidence**. It deliberately stops short of a recommendation.
->
-> Every figure is reproducible: `analysis/results.py`, `analysis/calibration.py`,
-> `analysis/shard_scaling.py`.
+A few words are used everywhere below, so here is what they mean:
+
+- **Offered** is how many payments per second were sent to the network, and **achieved** is how many
+  per second actually settled in time.
+- **Settled** means that the payment is final and cannot be reversed. A payment that has not settled
+  within 60 seconds counts as **failed**, even if it goes through later.
+- **Median (p50)** is the typical waiting time: half of the payments were faster and half were
+  slower. **p95** is the time that 95% of payments beat, so it shows what the slowest 5% went through.
+  p99 is the same idea for the slowest 1%. These matter because an average can hide the family that waited
+  the longest.
+- **Sustainable** means that the network achieved at least 90% of the offered payments, with fewer
+  than 5% failing. This rule was fixed on 7 August 2026, before any results existed.
+- **Validators** are the computers that run a blockchain and agree on each new block.
 
 ---
 
-## ⚠️ Read this before using any table below
+## Read this before using any table
 
-**The three architectures are not measured to the same standard, and no table can
-hide that.**
+The three networks were not measured in the same way, and no table can hide that.
 
 | | Polygon Edge | NEAR | Lightning |
 |---|---|---|---|
-| Throughput & reliability | **measured by us** | **measured by us** | **published literature** (Waugh & Holz 2020) |
-| Full 7-step ladder × 4 amounts × 5 repeats | ✅ 140/140 | ⚠️ 118 measured, 22 unmeasurable | ❌ never run |
-| Cost per transaction | measured gas | measured gas | measured route length |
-| Asset moved | ERC-20 stablecoin | NEP-141 stablecoin | **native BTC** |
-| Adversarial arm | ✅ 15 runs | ✅ 15 runs | ❌ none |
+| Throughput and failures | Measured in this study | Measured in this study | Taken from published research (Waugh and Holz, 2020) |
+| Tests finished, out of 140 planned (7 loads, 4 payment sizes, 5 repeats) | 140 | 118 in the results; 22 were thrown out by a rule | None |
+| Cost per payment | Measured, then priced at real rates | Measured, then priced at real rates | Estimated from measured route lengths |
+| What was sent | A test stablecoin (a digital dollar) | A test stablecoin | Bitcoin |
+| Tests with validators going offline | 15 | 15, plus 5 exploratory | None |
 
-**Why Lightning differs:** our testbed had 51 channels against 31,400–31,800 in the
-network Waugh & Holz measured, ~620× fewer. Lightning's capacity is *additive across
-channels*, so a network that much smaller does not behave like the real one at any
-scale of effort.
+**Why Lightning is different.** This study did build a private Lightning network, but it only had 51
+channels. The real network had between 31,400 and 31,800 when Waugh and Holz measured it, which is
+about 620 times more. On Lightning, a payment only works if there is a route where every channel along
+the way holds enough money. This means that the number of channels decides how well the network
+works, so a network that small cannot act like the real one. Its reliability is therefore taken from
+published measurements of the real network. The full explanation is in
+[LIGHTNING_ANALYSIS.md](LIGHTNING_ANALYSIS.md).
 
-> **⚠️ Citation corrected 18 Aug 2026:** the "6,010 nodes / 19,644 channels" figure does NOT appear in Waugh & Holz — zero occurrences in the full text. The paper states **4,826–4,950 nodes and ~31.4–31.8k channels** (Nov 2019). Against our 51 channels the true ratio is **~620x fewer, not 385x** — a stronger argument. 19,644 most likely came from 1ML, which publishes no collection timestamp and disagreed with mempool.space by 40% on 18 Aug 2026 (20,004 vs 33,313 channels). See `LIGHTNING_EVIDENCE.md` §2.
-
-Reliability and throughput were therefore sourced from published measurement of
-the real network. See `LIGHTNING_ANALYSIS.md`.
-
-**A Lightning remittance also carries exchange-rate exposure the other two do
-not** — there is no stablecoin in the base Lightning protocol. That is an
-architectural difference, not a testing artefact.
+Lightning also has no stablecoin built into it. A dollar has to be turned into bitcoin and back again,
+which is a step the other two do not need.
 
 ---
 
-## 1. Throughput ladder at $200 — achieved/sec (failure %)
+## 1. How many payments per second each network can handle
 
-| Offered | Polygon Edge | NEAR |
+Every test here used $200 payments. The percentage in brackets is the share that failed.
+
+| Offered (per second) | Polygon Edge achieved | NEAR achieved |
 |---|---|---|
-| 10/sec | 9.9 (0.0%) | 9.8 (1.4%) |
-| 25/sec | 25.0 (0.0%) | 24.8 (0.9%) |
-| 50/sec | 50.0 (0.0%) | 49.8 (0.4%) |
-| 100/sec | 100.1 (0.0%) | 100.0 (0.2%) |
-| 150/sec | 150.3 (0.0%) | **150.1 (0.1%)** ← NEAR's ceiling |
-| 200/sec | **200.9 (0.0%)** ← Polygon's ceiling | 47.5 (76.3%) |
-| 300/sec | 270.5 (10.0%) | 9.9 (96.7%)† |
+| 10 | 9.9 (0.00%) | 9.8 (1.37%) |
+| 25 | 25.0 (0.00%) | 24.8 (0.88%) |
+| 50 | 50.0 (0.00%) | 49.8 (0.41%) |
+| 100 | 100.1 (0.00%) | 100.0 (0.16%) |
+| 150 | 150.3 (0.00%) | **150.1 (0.15%)**, NEAR's highest sustainable load |
+| 200 | **200.9 (0.00%)**, Polygon Edge's highest sustainable load | 47.5 (76.30%) |
+| 300 | 270.5 (9.97%) | 9.9 (96.69%)* |
 
-† Rule-excluded from the clean dataset (lag growth 57–83 ms vs the 50 ms
-threshold); reported from raw as sensitivity data — all 20 runs consistent at
-94–99.7% failure. See `NEAR_ANALYSIS.md` §1b. The failure curve across NEAR's
-last three steps is **0.15% → 76.3% → 96.7%**.
+*These NEAR tests at 300 per second were thrown out by an exclusion rule, because the measuring
+program kept falling further behind during them. They are shown so that nobody wonders what happened,
+but they are not part of the results. All 20 tests at that load told the same story, with 94% to 99.7%
+of payments failing.
 
-**Sustainable throughput at $200** (achieved ≥90% of offered AND failures <5%):
+So the sustainable throughput at $200 is:
 
-- **Polygon Edge: 200/sec**
-- **NEAR: 150/sec**
-- **Lightning: not measured by us** — Waugh & Holz report payment success falling
-  from 71.9% at $0.01 to 17.3% at $100, with reliability rather than throughput as
-  the binding constraint.
+- **Polygon Edge: 200 payments per second**
+- **NEAR: 150 payments per second**
+- **Lightning: unknown.** No published figure was found. What is known is that the share of payments
+  that succeed drops from 71.92% at $0.01 to 17.30% at $100.
 
----
-
-## 2. The failure mode differs, and it may matter more than the ceiling
-
-| | Past the knee | Behaviour |
-|---|---|---|
-| **Polygon** | 300 offered → 270.5 achieved, 10.0% fail | ~~degrades gracefully~~ **WITHDRAWN 19 Aug — collapses too** ‡ |
-| **NEAR** | 200 offered → 47.5 achieved, 76.3% fail | **collapses** |
-
-NEAR's failure rate goes 0.15% (150/sec) → 76.3% (200) → 96.7% (300). The
-throughput point-estimates fall too (150.1 → 47.5 → 9.9/sec), though the
-200/sec interval is wide ([26.3, 68.7]); the failure curve is what carries
-the finding.
-
-**Context for why this is a remittance question, not a benchmark curiosity:**
-global remittance volume averages ~140–150/sec (≈$905B/year ÷ $200). Peak
-conditions — payday and holiday clustering — push above that. Both architectures
-clear the average. **Polygon clears it with headroom; NEAR sits at the boundary,
-and past that boundary it does not slow down, it stops.**
+For context, if every remittance in the world was a $200 transfer, there would be roughly 140 to 150
+of them per second on average. Both networks can handle the average. Polygon Edge has some room left
+over for busy days like paydays and holidays, and NEAR has almost none.
 
 ---
 
-## 3. Settlement latency at $200 (baseline, up to each architecture's ceiling)
+## 2. What happens when a network gets more than it can handle
 
-| | p50 | p95 | p99 | fastest observed |
+| | Offered | Achieved | Failed |
+|---|---|---|---|
+| Polygon Edge, one step above its limit | 300 | 270.5 | 9.97% |
+| NEAR, one step above its limit | 200 | 47.5 | 76.30% |
+
+NEAR gets much worse very quickly. Its failure rate goes from 0.15% to 76.30% to 96.69% over three
+steps. The throughput at 200 per second is less certain (the 95% range goes from 26.3 to 68.7), but the failure rate
+makes the point clearly enough. There is one open question here. Part of this drop could come from the
+measuring program and not from NEAR, because the program has to check on every waiting NEAR payment one
+by one. This was never settled, and it is explained in
+[generator_is_not_the_ceiling.md](near_methodology/generator_is_not_the_ceiling.md).
+
+**A correction.** An earlier version of this document said that Polygon Edge slows down gently while
+NEAR falls apart. That claim was withdrawn on 19 August 2026. The planned tests for Polygon Edge
+stopped at 300 per second, which is right around its limit, so nobody had looked at what happens
+after it. When the load was pushed higher, Polygon Edge collapsed too:
+
+| Offered (per second) | 300 | 400 | 500 | 600 |
 |---|---|---|---|---|
-| Polygon Edge | 3.26s | 4.29s | 4.60s | 1.41s |
-| NEAR | 11.81s | 16.09s | 21.59s | **8.49s** ($200) / 7.90s (any amount) |
-| Lightning | ~1.5s (small-scale, illustrative) | — | — | — |
+| Polygon Edge achieved, 5 tests each | 300.4 | 209.8 | 141.2 | 110.0 |
 
-**NEAR's 8.49s floor is proportional to its block interval, which we set to
-2s (nearcore default: 600ms) because the default could not hold consensus
-across four continents.** The path — inclusion, a cross-shard receipt to the
-token contract's shard for the ~75% of senders not homed there, then finality
-— costs a fixed number of blocks. Execution was never distributed: every
-transfer ran on the single token contract's shard (`NEAR_ANALYSIS.md` §1b).
-Polygon ran at its own ~2s default, so one chain was measured at its default
-cadence and one slowed 3.3x to survive the geography.
+At 600 per second it only managed 37% of its best result. NEAR is still worse, since at twice its
+limit it only manages about 7%. So both of them collapse, and NEAR does it faster.
 
-**Polygon is far inside the pre-registered p95 < 10s threshold at every load
-it sustains. NEAR is outside it at EVERY load, including the lightest** —
-12.76s at 10/sec, never below 12.3s anywhere — **at the 2s block interval
-this deployment required.** First-order scaling says NEAR at 600ms would pass
-the bar and at ~1.2s would straddle it, so the §7b disqualification is
-conditional on cadence. See §7b's sensitivity note.
+### Why these numbers are higher than the ones in section 1
 
----
+The table above shows 300.4 per second at a load of 300, but section 1 shows 270.5. The difference is
+in how the payments were checked. In the main tests, one single computer received every payment and
+also answered every question about whether a payment had settled. Later tests showed that this one
+computer was falling behind while the others were mostly idle. When the questions were spread over
+all four computers, the network handled 300.4 per second with no failures, even though the machines had half as
+many processors.
 
-## 4. Cost per $200 remittance
+By the study's rule for throughput, the limit in that setup is 340 per second. That number needs three
+warnings whenever it is used:
 
-| | Cost | Scales with amount? | Basis |
-|---|---|---|---|
-| **NEAR** | **$0.000365** | no | 2.214×10¹² gas, mainnet price, 2.4M payments |
-| Polygon Edge | $0.0006 | no | measured gas, mainnet price |
-| Lightning | $0.0523 | **yes — 165 ppm** | measured route length, 1ML fee rates |
+1. It was measured on a separate network with smaller machines, so it does not replace the main result of 200.
+2. Payments were slow at that load. The typical payment took 21.85 seconds, and the slowest 5% took
+   more than 53 seconds. That is far above the 10-second limit used for the final decision.
+3. None of its five tests would pass the original rule about the measuring program running late. They
+   only count under the version of the rule that was adopted on 9 August.
 
-**All three are far below the $0.10 selection threshold.** Cost does not
-discriminate between the two on-chain architectures — they differ by a factor of
-1.6 on a quantity that is a rounding error against any remittance fee.
-
-**The crossover finding stands:** Polygon and NEAR charge for computational work,
-so cost is flat with amount. Lightning charges a percentage, so at **$500 its
-routing fee alone ($0.1467) breaches the $0.10 threshold**. Caveat: $200 and $500
-Lightning figures rest on 3 and 2 runs respectively, and $50 was never run.
+The details are in [POLYGON_RPC_BOTTLENECK.md](POLYGON_RPC_BOTTLENECK.md).
 
 ---
 
-## 5. Behaviour under node failure
+## 3. How long a payment takes
 
-| | Baseline at knee | With node failures | Capacity lost |
-|---|---|---|---|
-| Polygon (200/sec) | 200.9/sec, 0.0% | 148.4/sec [122, 173], 26.1% | **26%** |
-| NEAR (150/sec) | 150.1/sec, 0.15% | 35.4/sec [3.8, 69.3], 76.4% | **76%** |
+This table combines all $200 payments at every load that each network could sustain.
 
-**Do not read this as "sharding is fragile."** The two arms are not equally
-severe, and they differ in opposite directions:
-
-| | Polygon | NEAR | Harsher for |
-|---|---|---|---|
-| Share of network removed | 1 of 4 = 25% | 1 of 8 = 12.5% | **Polygon** |
-| Redundancy left in affected shard | 3 of 4 remain | 2 → **1** producer | **NEAR** |
-| Recovery cost | rejoins on restart | **expelled ~4 hours** | **NEAR** |
-
-Rows 1 and 2 pull opposite ways, both consequences of the same 96-vCPU quota that
-forced 8 validators over 4 shards. **Row 3 is the one genuinely about the
-architecture** — Polygon's arm structurally cannot produce it.
-
-**Both injections are far more hostile than their real networks** (~130× for
-Polygon, ~53×/5×/500× for NEAR on three separate axes). These measure *sensitivity
-to validator loss*, not mainnet behaviour.
-
----
-
-## 6. Calibration against real networks
-
-| | Demand ratio | Capability gap |
-|---|---|---|
-| Polygon | 2.52× | 0.719× |
-| NEAR | 31.3× | **not derivable** |
-
-**Demand ratio** = our sustainable throughput ÷ what mainnet currently carries. A
-statement about workload realism, not capability.
-
-**Capability gap** = ours ÷ mainnet capacity. Polygon's 0.719× means our testbed
-sustains 72% of what real Polygon could carry — so our figures are **not** an
-overstatement on that axis. **NEAR's is deliberately not reported:** its mainnet
-blocks were 0.04% full, so deriving capacity multiplies an 8-block sample by
-~2,500×, describing how idle NEAR is rather than what it can do.
-
----
-
-## 7. Scaling NEAR's 4 shards toward mainnet's 10 — WITHDRAWN
-
-An earlier version projected **372/sec at 10 shards**. Withdrawn: every payment
-executes on the single shard hosting the token contract (`NEAR_ANALYSIS.md`
-§1b), so the measured 150/sec is a single-execution-shard ceiling and shard
-count cannot scale it. The replacement finding: **for a single-contract
-stablecoin workload — the dominant real remittance pattern — NEAR's sharding
-provides no execution-throughput scaling at any shard count.**
-
----
-
-## 7b. What the pre-registered decision rule actually selects
-
-`ANALYSIS_PLAN.md` §10, fixed on **7 August 2026 before any Phase 2+ data existed**,
-defines the recommended architecture as the one with the **highest sustainable
-throughput at $200**, among those that at that same load also keep **p95 settlement
-below 10 seconds** and **cost below $0.10**.
-
-Applying it mechanically:
-
-| | Sustainable at $200 | p95 there | Cost | Verdict |
+| | Median | p95 | p99 | Fastest payment |
 |---|---|---|---|---|
-| **Polygon Edge** | **200/sec** | **4.77s** | $0.000600 | **QUALIFIES** |
-| NEAR | 150/sec | **19.20s** | $0.000365 | **disqualified — latency** |
-| Lightning | not measured by us | — | $0.0523 | cannot be ranked |
+| Polygon Edge | 3.32 s | 4.46 s | 5.26 s | 1.41 s |
+| NEAR | 11.81 s | 16.09 s | 21.59 s | 8.49 s |
+| Lightning | 13.12 s (published, real network) | Nobody has published one | Nobody has published one | Not known |
 
-**The rule selects Polygon Edge**, and it does not select it on throughput. It
-selects it because **NEAR fails the latency bar** — and not marginally, and not
-only at its ceiling:
+**NEAR's times depend on a setting.** NEAR normally makes a new block every 0.6 seconds. With
+computers spread over four regions of the world, the network could not reach agreement that quickly, so its blocks
+were set to 2 seconds. A NEAR payment needs a certain number of blocks before it is final, so slower
+blocks mean slower payments. Polygon Edge ran at its own normal speed, which is also about 2 seconds
+per block.
 
-| Offered | Polygon p95 | NEAR p95 |
+Lightning's 13.12 seconds comes from a 2019 study that sent test messages through the real network. It
+measures how long it takes to reach somebody, and it does not measure how long a real payment takes to
+finish. The small private Lightning network had a median of 1.51 seconds, but it is far too small to compare.
+
+---
+
+## 4. What a $200 payment costs
+
+| | Cost | Does it grow with the amount? | Where it comes from |
+|---|---|---|---|
+| NEAR | $0.000366 | No | Measured computing work, priced at real NEAR rates |
+| Polygon Edge | $0.0006 | No | Measured computing work, priced at real Polygon rates |
+| Lightning | $0.0523 | Yes | Measured route length, priced at published fee rates |
+
+Fees on a private network are set by whoever runs it, so reporting them would only be reporting this
+study's own settings. Because of this, the study measured how much computing work each payment needs
+(blockchains call this "gas") and multiplied it by what that work cost on the real networks in August
+2026.
+
+Polygon and NEAR charge for the work and not for the amount, so sending $500 costs the same as sending
+$10. Lightning charges a small percentage. At $500 its fee is $0.1467, which is above the $0.10 limit
+that this study set for a recommended network. The $200 and $500 Lightning numbers are based on only 3 and 2 tests, and
+they leave out the cost of opening a channel.
+
+All three are tiny next to the $12 or so that a normal $200 remittance costs today. NEAR is the
+cheapest, but the difference between it and Polygon Edge is about two hundredths of a cent, which no family
+would ever notice. The order could also flip, since these prices change every day.
+
+---
+
+## 5. What happens when computers go offline
+
+In these tests, one validator at a time was turned off for 15 to 45 seconds, with 20 to 60 seconds in
+between.
+
+| Offered (per second) | Polygon Edge, all working | Polygon Edge, with outages | Lost | NEAR, all working | NEAR, with outages | Lost |
+|---|---|---|---|---|---|---|
+| 100 | 100.1 | 99.4 | 0.8% | 100.0 | 68.4 | 31.6% |
+| 150 | 150.3 | Not tested | | 150.1 | 35.4 | 76.4% |
+| 200 | 200.9 | 148.4 | 26.1% | 47.5 | 0.1 | almost everything |
+| 300 | 270.5 | 156.2 | 42.2% | 9.9 | Not tested | |
+
+It would be a mistake to read this as "sharding breaks easily". The two networks were put through the
+same outages, but the outages did not hurt them equally:
+
+| | Polygon Edge | NEAR | Harder on |
+|---|---|---|---|
+| Share of the network that goes offline | 1 of 4 (25%) | 1 of 8 (12.5%) | Polygon Edge |
+| What is left where it happens | 3 of 4 validators | 1 of the 2 validators in that shard | NEAR |
+| What happens when it comes back | It takes part again | It can be removed for about 4 hours | NEAR |
+
+The first two rows come from the size of the test networks, which was limited by how many processors
+Google Cloud allowed (96). Only the last row is about how NEAR itself is designed.
+
+These outages were also far harsher than real life. A validator was offline about half the time in
+both sets of tests (49.2% for Polygon Edge and 50.3% for NEAR), while real validators are expected to be online 99.9% of the time. So
+this shows how sensitive each network is to losing a computer. It does not predict how the real
+networks would behave.
+
+---
+
+## 6. How the test networks compare with the real ones
+
+| | Real network on 12 August 2026 | This study's sustainable rate | Compared with real activity | Compared with real capacity |
+|---|---|---|---|---|
+| Polygon | 79.6 per second | 200.9 | 2.52 times | 0.72 times |
+| NEAR | 4.8 per second | 150.1 | 31.3 times | Cannot be worked out |
+
+The first comparison only says how busy the real network was that day. The second is more useful,
+because it compares against the most the real network could carry. The test network reached about 72%
+of what the real Polygon could, so the Polygon results do not look exaggerated.
+
+The same comparison is not given for NEAR. Its real blocks were only 0.04% full that day, so
+any guess about a full block would mean multiplying a tiny sample by about 2,500. A number like that
+would say more about how quiet NEAR was than about what it can do.
+
+---
+
+## 7. Would more shards make NEAR faster? (withdrawn estimate)
+
+An earlier version of this document estimated that NEAR could reach 372 payments per second with 10
+shards, which is how many the real network has. **That estimate was withdrawn** and should not be used.
+
+It assumed that the payments were spread over the shards. They were not. A stablecoin on NEAR is run
+by one program (a contract), and that program lives on one shard, so every payment had to be processed
+there. Adding shards does not help with that. This is an important finding for remittances, since most
+of them would probably use one stablecoin: **with a single stablecoin contract, NEAR's sharding adds no
+extra capacity for processing payments.**
+
+---
+
+## 7b. Which network the decision rule picks
+
+The study decided how it would choose a winner on 7 August 2026, before testing. The recommended network is the
+one with the highest sustainable throughput at $200, as long as its p95 is under 10 seconds and its
+cost is under $0.10 per payment at that same load.
+
+| | Sustainable at $200 | p95 at that load | Cost | Outcome |
+|---|---|---|---|---|
+| **Polygon Edge** | **200 per second** | **4.77 s** | **$0.0006** | **Meets every condition** |
+| NEAR | 150 per second | 19.20 s | $0.000366 | Too slow |
+| Lightning | Unknown | Unknown | $0.0523 | Cannot be ranked |
+
+**The rule picks Polygon Edge.** NEAR is ruled out by its waiting time, and this happened at every load
+that was tested, even the lightest:
+
+| Offered (per second) | Polygon Edge p95 | NEAR p95 |
 |---|---|---|
-| 10/sec | 4.16s ✅ | 12.76s ❌ |
-| 25/sec | 4.17s ✅ | 12.33s ❌ |
-| 50/sec | 4.22s ✅ | 12.43s ❌ |
-| 100/sec | 4.25s ✅ | 13.18s ❌ |
-| 150/sec | 4.38s ✅ | 19.20s ❌ |
-| 200/sec | 4.77s ✅ | 57.85s ❌ |
+| 10 | 4.16 s | 12.76 s |
+| 25 | 4.17 s | 12.33 s |
+| 50 | 4.22 s | 12.43 s |
+| 100 | 4.25 s | 13.18 s |
+| 150 | 4.38 s | 19.20 s |
+| 200 | 4.77 s | 57.85 s |
 
-**NEAR breaches the 10-second bar at every load level tested, including the
-lightest.** Its fastest settlement ever recorded is 7.90s; its p95 never drops
-below 12.3s. This is structural — inclusion, then a cross-shard receipt, then
-finality, each costing blocks — not a symptom of load.
+There are some limits to this conclusion, and they should be mentioned along with it:
 
-### Why this matters more than a throughput table
-
-Three things make this the strongest single result in the study:
-
-1. **The threshold was fixed before the data existed**, with its reasoning
-   recorded (10s is generous against the 2–5s finality both chains target; it
-   exists so the paper can claim these rails settle in seconds where SWIFT settles
-   in days). It was not chosen to produce this outcome.
-2. **It is a disqualification on a dimension NEAR was not expected to lose on.**
-   The pre-registered expectation was that sharding would win on throughput. It
-   does not lose on throughput — it loses on latency, which the sharded design
-   causes directly through cross-shard receipts.
-3. **More shards would not rescue it.** Shard count does not shorten the finality
-   path, and it cannot raise throughput for a single token contract either (§7).
-
-### The honest caveats on that conclusion
-
-- **§10 explicitly permits a tradeoff answer** rather than a forced winner. NEAR is
-  cheaper ($0.000366 vs $0.0006). A defensible write-up reports Polygon as the rule's selection *and*
-  states what NEAR wins on.
-- **Polygon Edge is archived software** (read-only since Dec 2024). The rule
-  selects it on measured behaviour; the Design Science section has to address
-  whether an unmaintained codebase is a defensible recommendation.
-- **Lightning cannot be ranked at all**, because its throughput was never measured
-  by us. Its exclusion from the ranking is a limitation of the evidence, not a
-  finding about Lightning.
-- **NEAR ran at 4 of mainnet's 10 shards with the minimum 2 validators per shard.**
-  The latency result is the one least sensitive to that (finality path length does
-  not shrink with more shards), which is part of why it is the safer conclusion to
-  lean on.
+- **It depends on the 2-second blocks.** With faster blocks, NEAR might pass. A first look with
+  1.2-second blocks gave a p95 of 8.20 seconds, which is under the limit, but only two of those tests were
+  usable and the rules ask for five. So the fair way to say it is that Polygon Edge wins under the
+  conditions that were tested.
+- **NEAR wins on price.** It is a little cheaper per payment, even though both are far below the
+  limit.
+- **Polygon Edge is no longer maintained.** Its code was archived in December 2024, so it no longer
+  gets security fixes. The paper deals with this by suggesting a similar, maintained program.
+- **Lightning was not beaten.** It could not be ranked at all, because two of the three numbers that
+  the rule needs have never been measured by anyone.
+- **NEAR was tested small.** It had 4 shards and 2 validators in each, while the real one has 10 shards
+  and 422 validators.
 
 ---
 
-### Configuration sensitivity — read before citing §7b
+## 8. What this study cannot tell you
 
-The latency disqualification above was measured at a **2s block interval**,
-set because nearcore's 600ms default could not hold consensus across four
-continents. Finality costs a fixed block count, so NEAR's latency scales with
-cadence: at 600ms the p95 figures would pass the 10s bar, at ~1.2s they
-straddle it. Throughput may also rise with faster blocks. **Under the
-measured configuration the rule selects Polygon; under a faster-cadence
-reading the outcome is unresolved** — NEAR could pass the latency bar, and if
-its ceiling also rises above 200/sec the selection could flip. The queued
-block-time supplementary test is the only way to settle this. Until it runs,
-state the §7b result as conditional: *"under geographically-realistic
-consensus timing, the rule selects Polygon Edge."*
-
----
-
-## 8. What this evidence base cannot answer
-
-- **The fiat on/off-ramp.** Nothing here models currency conversion at either
-  end — which prior work suggests may dominate real remittance friction.
-- **Interoperability with SWIFT/RTGS.** Design Science only; nothing was built.
-- **Adoption.** El Salvador's ~0.7% crypto-remittance share after years of
-  government push is a trust and adoption problem, not a throughput one.
-- **Sharding in general.** One implementation, at 4 of its 10 mainnet shards, with
-  the minimum validators per shard.
-- **Polygon Edge's future.** Archived read-only since Dec 2024. Pinned commit,
-  stated in Limitations.
+- **What it costs at each end.** Turning cash into digital dollars, and back into local money, was
+  not measured. Most of the cost of a remittance today is probably there.
+- **How it would connect to banks.** The paper proposes a design for SWIFT and national bank payment systems, but the
+  design was never built.
+- **Whether people would use it.** In El Salvador, only about 0.7% of remittances arrive through
+  crypto wallets, even after years of government support. That is a question of trust more than speed.
+- **Whether sharding works in general.** Only one sharded network was tested, and it was a small one.
 
 ---
 
 ## 9. Where each number comes from
 
-| Claim | Source |
+| Numbers | Source |
 |---|---|
-| Polygon ladder, latency, adversarial | `POLYGON_ANALYSIS.md`, `analysis/results.py --verify-polygon` |
-| NEAR ladder, latency, cost, adversarial | `NEAR_ANALYSIS.md`, `analysis/results.py --architecture near` |
-| Lightning reliability | Waugh & Holz (2020), arXiv:2006.14358 |
-| Lightning cost | `LIGHTNING_ANALYSIS.md` §3 |
-| Calibration ratios | `analysis/calibration.py` |
-| Shard projection (withdrawn, §7) | `analysis/shard_scaling.py` |
-| Every exclusion | `data/clean/exclusions.log` |
-
-
----
-
-## ‡ The degradation-shape comparison is withdrawn (19 Aug 2026)
-
-Polygon's ramp stopped at 300/sec, which is its knee — not past it. Pushed
-further, with the single-endpoint bottleneck relieved:
-
-| Offered | 300 | 400 | 500 | 600 |
-|---|---|---|---|---|
-| Achieved | 300.4 | 209.8 | 141.2 | 110.0 |
-
-(Five repeats each; `POLYGON_RPC_BOTTLENECK.md` §5d. These replace the single
-exploratory runs first quoted here.) By the study's rule its limit in that setup is
-**340/sec**.
-
-Polygon falls to 37% of peak. It does not degrade gracefully; that
-conclusion described a region never measured.
-
-**A difference in degree survives and is still worth reporting.** At twice
-peak offered, NEAR delivers ≈7% of its peak and Polygon ≈37%. So NEAR's
-collapse is roughly five times steeper. But the qualitative contrast — one
-architecture degrading gently while the other falls apart — is not supported.
-
-Polygon's ceiling itself is also re-described: 300.4/sec on four endpoints and
-HALF the validator hardware, against 270.5/sec published on one endpoint. See
-`POLYGON_RPC_BOTTLENECK.md` and ANALYSIS_PLAN.md amendment 14. The
-supplementary runs used smaller machines and a changed measuring setup, so they
-show the published framing is wrong but do not replace the numbers.
+| Polygon Edge | [POLYGON_ANALYSIS.md](POLYGON_ANALYSIS.md), `analysis/paper_tables.py` |
+| Polygon Edge above 300 per second | [POLYGON_RPC_BOTTLENECK.md](POLYGON_RPC_BOTTLENECK.md) |
+| NEAR | [NEAR_ANALYSIS.md](NEAR_ANALYSIS.md), `analysis/paper_tables.py` |
+| Lightning's success rates | Waugh and Holz (2020), arXiv:2006.14358 |
+| Lightning's cost | [LIGHTNING_ANALYSIS.md](LIGHTNING_ANALYSIS.md), section 3 |
+| Lightning's other published figures | [LIGHTNING_EVIDENCE.md](LIGHTNING_EVIDENCE.md) |
+| Comparison with the real networks | `analysis/calibration.py` |
+| Every test that was left out | `data/clean/exclusions.log` |

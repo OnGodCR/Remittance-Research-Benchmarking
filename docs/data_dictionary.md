@@ -1,25 +1,40 @@
 # Data dictionary
 
-Every data file, and what each column means. One row is one payment unless stated otherwise.
+This page explains what is in every data file and what each column means. You only need it if you want to open the
+data yourself.
+
+The study saved one row for every single payment and not only the averages. So unless this page says otherwise, one row
+is one payment. A group of payments that were sent together with the same settings is called a **run** (the other documents
+call it a test). Each run has its own network, payment size and load.
+
+Most of the files are in a format called Parquet, which is a compressed table. Excel cannot open it, but Python can:
+
+```python
+import pandas as pd
+df = pd.read_parquet("data/clean/all_runs_clean.parquet", columns=["run_id", "architecture", "target_tps", "succeeded"])
+```
+
+The clean file has more than 9 million rows, so only load the columns you need.
 
 ## The files
 
 | File | Rows | What it holds |
 |---|---|---|
-| `data/clean/all_runs_clean.parquet` | 9,579,098 | The 293 test runs the results are built from |
-| `data/raw/parts/raw-*.parquet` | 24,565,581 | Every payment ever sent, including excluded runs |
-| `data/raw/parts/manifest.csv` | 33 | Which network and phase is in which raw part (`part`, `architecture`, `phase`, `rows`) |
-| `data/clean/exclusions.log` | text | Every excluded run and the reason |
+| `data/clean/all_runs_clean.parquet` | 9,579,098 | The 293 runs that the results are built from |
+| `data/raw/parts/raw-*.parquet` | 24,565,581 | Every payment that was ever sent, including the runs that were left out |
+| `data/raw/parts/manifest.csv` | 33 | A list of which network and phase is in which raw file (`part`, `architecture`, `phase`, `rows`) |
+| `data/clean/exclusions.log` | text | Every run that was left out, and the reason |
 | `data/reference/node_events.csv` | 295 | When validators went offline and came back |
-| `data/near_supplementary/ab_raw.parquet`, `c_raw.parquet` | 902,978 and 1,579,016 | NEAR re-tests of 22–23 August, before exclusions |
-| `data/near_supplementary/ab_clean.parquet`, `c_clean.parquet` | 0 and 188,920 | The same after exclusions. The first is empty because no run survived |
-| `data/near_supplementary/unimpaired_blocktime_raw.parquet` | 555,708 | NEAR block-time tests run without the added network delay. Not used in the paper |
+| `data/near_supplementary/ab_raw.parquet`, `c_raw.parquet` | 902,978 and 1,579,016 | The second round of NEAR runs on 22 and 23 August, before anything was left out |
+| `data/near_supplementary/ab_clean.parquet`, `c_clean.parquet` | 0 and 188,920 | The same runs after applying the rules. The first file is empty because none of its runs could be used |
+| `data/near_supplementary/unimpaired_blocktime_raw.parquet` | 555,708 | NEAR runs with different block times that were missing the added network delay by mistake. They are not used in the paper |
 | `data/web/results.json` | summary | Small per-run summary for the project website |
 
 ## Payment columns
 
-Used by the clean file, the raw parts, and the `ab_` and `c_` NEAR files. Times ending in
-`_offset` are **seconds since that run started**.
+The clean file, the raw files, and the NEAR files that start with `ab_` and `c_` all have these columns. The names ending in
+`_offset` are times, counted in **seconds since that run started**. For example, a `submitted_offset` of 12.5 means that the payment
+was sent 12.5 seconds into the run.
 
 ### The payment
 
@@ -38,7 +53,7 @@ Used by the clean file, the raw parts, and the `ab_` and `c_` NEAR files. Times 
 | `route_hops` | Lightning: channels the payment crossed. NEAR: 0 or 1 for whether the sender's and receiver's accounts sit in different shards, which **does not** show that the transfer ran across shards (`ANALYSIS_PLAN.md` §13, amendment 12.2). Empty for Polygon |
 | `error` | The error message, if there was one |
 
-### Worked out from the columns above
+### Calculated from the columns above
 
 | Column | Meaning |
 |---|---|
@@ -46,7 +61,9 @@ Used by the clean file, the raw parts, and the `ab_` and `c_` NEAR files. Times 
 | `schedule_lag_s` | How late our own program sent the payment: `submitted_offset − scheduled_offset` |
 | `succeeded` | True if `status` is `confirmed` **and** `latency_s` is 60 seconds or less. Use this rather than `status`: some NEAR payments settled after the deadline and count as failures |
 
-### The run (the same on every row of a run)
+### The run
+
+These columns describe the whole run, so they are the same on every row that belongs to it.
 
 | Column | Meaning |
 |---|---|
@@ -70,7 +87,7 @@ Used by the clean file, the raw parts, and the `ab_` and `c_` NEAR files. Times 
 
 ## `node_events.csv`
 
-One row is one validator going offline or coming back.
+This file is a list of outages. One row is one validator (a computer that runs the blockchain) going offline or coming back.
 
 | Column | Meaning |
 |---|---|
@@ -83,8 +100,11 @@ One row is one validator going offline or coming back.
 
 ## Getting the published figures from the clean file
 
-- The first 10 seconds of every run are already removed. Divide by **290 seconds**, not 300.
-- Achieved throughput is the count of `succeeded` divided by 290, per run, then averaged over runs.
-- Failure rate is the share of rows where `succeeded` is false.
-- Settlement-time percentiles use `latency_s` of succeeded payments only.
+If you want to calculate the numbers from the paper yourself, these are the steps that are easy to get wrong:
+
+- The first 10 seconds of every run have already been removed, so divide by **290 seconds** and not by 300.
+- To get the achieved throughput, count the rows of a run where `succeeded` is true and divide by 290. Do this for each run,
+  and then take the average of the runs.
+- The failure rate is the share of rows where `succeeded` is false.
+- For waiting times, use `latency_s` and only include the payments that succeeded.
 - The full exclusion rules are at the top of `analysis/export.py`.

@@ -321,6 +321,17 @@ def rule_change() -> None:
         print(f"  headline result, {arch} {tps}/sec at $200: worst run {got:.1f} ms, passes the original "
               f"and final rules, not the interim one  "
               f"{check(f'{arch} headline worst lag', got, worst, .05)}")
+    # The corrected Polygon limit rests on runs outside the clean file, so check those too.
+    for phase, tps, passing in [("phase-6-endpoints-four", 200, 5), ("phase-6-endpoints-four", 300, 3),
+                                ("phase-6-knee", 320, 0), ("phase-6-knee", 340, 0),
+                                ("phase-6-knee", 360, 0), ("phase-6-knee", 380, 0)]:
+        df = raw(phase)
+        df = df[(df["target_tps"] == tps) & (df["tx_size_usd"] == 200)]
+        lag = 1000 * df.groupby("run_id", observed=True)["schedule_lag_s"].quantile(.95)
+        ok = int((lag <= 250).sum())
+        print(f"  corrected Polygon limit, {tps}/sec: {lag.min():.1f}-{lag.max():.1f} ms, "
+              f"{ok} of {len(lag)} runs pass the original rule  "
+              f"{check(f'corrected limit runs passing at {tps}', ok, passing, 0)}")
 
 
 def costs() -> None:

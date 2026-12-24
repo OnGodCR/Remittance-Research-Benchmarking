@@ -531,3 +531,6 @@ Found while writing `analysis/paper_tables.py`, which recomputes every figure he
    NEAR's 200/sec runs, and most node-failure runs. Both headline results pass the original rule and the final one.
    They would not pass the stricter 40 ms version used on 8–9 August, which never produced a
    reported result and would remove 151 runs, including every one at 200/sec.
+6. Gave Polygon's corrected 340/sec limit without two facts. None of its five runs pass the original
+   250 ms rule (3 of 5 pass at 300/sec), and payments were slow at that load: median 21.85 s, p95 53.00 s.
+   It meets the throughput rule but not the 10-second condition.

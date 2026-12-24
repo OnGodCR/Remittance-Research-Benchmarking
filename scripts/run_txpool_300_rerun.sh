@@ -54,7 +54,7 @@ set -uo pipefail
 
 REPO="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 ZONE=us-east4-c
-PROJECT=polygon-project-id
+PROJECT="${GCP_PROJECT:?set GCP_PROJECT to your Google Cloud project ID}"
 GEN=bench-p2-generator
 
 SLOTS_DEFAULT=4096

@@ -30,7 +30,7 @@ jobs:
         run: |
           git lfs install --local
           git lfs pull --include "data/clean/*"
-          .venv/bin/python -m analysis.paper_tables --only 4.7 4.8 4.9 4.12 4.13 4.15 costs rule-change
+          .venv/bin/python -m analysis.paper_tables --only 4.7 4.8 4.9 4.12 4.13 4.15 costs
       - name: Download the rest
         working-directory: study
         run: |

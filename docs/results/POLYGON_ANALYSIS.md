@@ -1,338 +1,304 @@
-# Polygon Edge — Complete Analysis
+# Polygon Edge (sidechain): full results
 
-**Architecture:** Sidechain
-**Software:** Polygon Edge v1.3.2 (final release, 24 Jan 2024), IBFT proof-of-authority
-**Status:** Measurement complete. 140/140 clean configurations + 15/15 adversarial runs.
-**Data:** 211 runs collected, **155 form the results** (140 main matrix + 15 adversarial) — 5,717,593 payments after cleaning, from 7,921,652 collected. 119 node-outage events.
-**Written:** 9 August 2026
+A sidechain is a separate, faster blockchain that payments are moved onto. This document explains how
+Polygon Edge was tested, what happened, and how far the results can be trusted. The software was
+Polygon Edge v1.3.2, which is its final release (January 2024). Its code was archived in December 2024, so
+nobody maintains it anymore.
 
-> Every figure here comes from `data/clean/all_runs_clean.parquet`. Methodology and parameters are in `METHODOLOGY_LOG.md`; the locked analysis rules are in `ANALYSIS_PLAN.md`.
-
----
-
-## 0. What Polygon taught us
-
-Nine days, 211 runs, 7.9 million payments. Roughly $30 of the $300 budget.
-
-**Six findings, in the order they matter to the paper.**
-
-**1. Capacity: 200 payments/second, and the shape matters more than the number.** Settlement rose 7% across a twentyfold increase in load — 3.19s at 10/sec to 3.43s at 200/sec — then tripled in a single step. Polygon is comfortable until it isn't. A single throughput figure would have hidden that entirely (§2).
-
-**2. Settlement cost is a rounding error: $0.0006, or 167× under the threshold.** This is the finding with the most consequence for the architecture proposal. The blockchain is effectively free, so the entire cost of a real remittance sits in the currency conversion at each end — which this study explicitly does not measure. **Any proposal that optimises settlement cost is optimising a rounding error** (§4).
-
-**3. The amount transferred does not matter, to 0.044%.** Moving $500 costs 12 gas more than moving $10, and even that residue is text-encoding overhead rather than value. This is the *control* for the whole study: Lightning is expected to show the opposite, and Polygon's flatness is what will make that contrast mean something (§3).
-
-**4. Under clean conditions it fails safely; under node failure it does not.** In all 140 clean runs, every failure was a refusal at the point of submission — nothing the chain accepted ever failed to settle. But in the adversarial arm, **7,944 payments were accepted and then never settled** (0.91% of that arm). A rejection can be retried; an accepted-then-lost payment is money that left one side and did not arrive. **That failure mode appears only when validators drop** (§2, §5).
-
-**5. It does not degrade gracefully under node loss.** Losing a validator costs 0.8% of throughput with headroom, 26% at the ceiling, 42% past it. **Design rule: size for node failure, not for clean throughput** — peak load and infrastructure strain arrive together (§5).
-
-**6. Against real demand: sufficient for steady state, marginal at peak, fragile under failure.** Global remittances average ~140-150/sec; Polygon clears that comfortably and breaks in the middle of the 200-300/sec peak range (§6).
+The results are based on 155 tests: 140 with everything working, and 15 where computers were taken
+offline on purpose. Another 56 tests were left out by the rules, which is explained in section 8. All
+numbers come from `data/clean/all_runs_clean.parquet` unless the text says otherwise.
 
 ---
 
-## 1. Test conditions
+## 0. The main findings
 
-Four validators, one per real remittance corridor:
+1. **Polygon Edge kept up with 200 payments per second at $200, with no failures.** The waiting time
+   barely changed on the way there. The typical payment took 3.19 seconds at 10 per second and 3.43
+   seconds at 200 per second (section 2).
+2. **A payment costs about $0.0006.** That is around 167 times less than the $0.10 limit the study set.
+   It also means that making the blockchain part even cheaper would barely help a family, because
+   the rest of the cost is somewhere else (section 4).
+3. **The size of the payment does not matter.** Sending $500 takes the same work as sending $10
+   (section 3).
+4. **With everything working, no accepted payment was ever lost.** At 300 per second some payments
+   were turned away, but every payment that the network accepted did settle. Once validators started going
+   offline this was no longer true (sections 2 and 5).
+5. **Losing a computer hurts a lot when the network is busy.** It cost 0.8% of the throughput at 100
+   payments per second, but 26.1% at 200 (section 5).
+6. **The 300 per second result was held back by the way it was measured.** This was found later, and
+   it has [its own document](POLYGON_RPC_BOTTLENECK.md).
 
-| Validator | Region | Corridor role |
+---
+
+## 1. How it was tested
+
+The network had four validators, which are the computers that run the blockchain and agree on each new
+block. Each one was in a region that sends or receives a lot of remittances:
+
+| Validator | Location | Why it was chosen |
 |---|---|---|
-| 0 | `us-east4` (Virginia) | US — largest sending country |
-| 1 | `asia-south1` (Mumbai) | India — largest receiving country |
-| 2 | `asia-southeast1` (Singapore) | SE Asia / Philippines |
-| 3 | `europe-west2` (London) | UK — major sender to South Asia |
+| 0 | Virginia | The United States sends more remittances than any other country |
+| 1 | Mumbai | India receives more than any other country |
+| 2 | Singapore | Stands in for Southeast Asia, including the Philippines |
+| 3 | London | The United Kingdom sends a lot to South Asia |
 
-All at `n2-standard-8` (8 vCPU / 32 GB), matching Polygon's published validator specification. Storage deliberately not matched — published figures quote ~1.2 TB purely to hold years of mainnet history a fresh chain does not have.
+Each machine had 8 processors and 32 GB of memory, which matches what Polygon recommends for real
+validators. The disks were smaller than recommended (100 GB). The large disks are only needed to store years of
+history, and a brand new network does not have any.
 
-**Realism applied:** genuine intercontinental distance; injected per-corridor latency, jitter and packet loss on consensus traffic only; competing background traffic at ~88 tx/sec calibrated to real Polygon mainnet activity; production-spec hardware.
+Several things were added to make the tests more like real life:
 
-**Protocol:** 300-second windows, 5 repeats per configuration, Poisson arrival, concurrent submission, first 10 seconds discarded, 60-second failure threshold, settlement = inclusion in a committed block (N=1, since IBFT gives deterministic finality). 140 measured runs: 4 amounts × 7 load levels × 5 repeats, with no cell over- or under-filled.
+- The machines really were on different continents, and they talked over the public internet.
+- Extra delay and lost data were added between the validators, based on published numbers for those regions.
+- About 88 unrelated payments per second ran in the background, which is close to what the real Polygon
+  carried in August 2026 (79.6 per second).
+
+Each test sent payments for 300 seconds, at random moments, the way unrelated people would. The first 10
+seconds were thrown away because a network is still warming up then. A payment counted as settled once it was in a block, since a block on
+Polygon Edge is final right away. If that took more than 60 seconds, the payment counted as failed. There were 4
+payment sizes, 7 loads and 5 repeats of each, which makes 140 tests.
 
 ---
 
-## 2. Headline result — clean conditions, $200
+## 2. Results with everything working ($200 payments)
 
-| Offered/sec | Achieved | Range | Failures | p50 | p95 | p99 |
+| Offered (per second) | Achieved | Lowest to highest test | Failed | Median | p95 | p99 |
 |---|---|---|---|---|---|---|
-| 10 | 9.9 | 9.7–10.2 | 0.00% | 3.19s | 4.16s | 4.40s |
-| 25 | 25.0 | 24.9–25.1 | 0.00% | 3.19s | 4.17s | 4.39s |
-| 50 | 50.0 | 49.5–50.4 | 0.00% | 3.20s | 4.22s | 4.46s |
-| 100 | 100.1 | 99.2–101.4 | 0.00% | 3.23s | 4.25s | 4.52s |
-| 150 | 150.3 | 149.5–151.0 | 0.00% | 3.31s | 4.38s | 4.70s |
-| **200** | **200.9** | 198.7–202.5 | **0.00%** | 3.43s | 4.77s | 6.35s |
-| 300 | 270.5 | 260.6–277.0 | 9.97% | 10.61s | 24.26s | 30.49s |
+| 10 | 9.9 | 9.7 to 10.2 | 0.00% | 3.19 s | 4.16 s | 4.40 s |
+| 25 | 25.0 | 24.9 to 25.1 | 0.00% | 3.19 s | 4.17 s | 4.39 s |
+| 50 | 50.0 | 49.5 to 50.4 | 0.00% | 3.20 s | 4.22 s | 4.46 s |
+| 100 | 100.1 | 99.2 to 101.4 | 0.00% | 3.23 s | 4.25 s | 4.52 s |
+| 150 | 150.3 | 149.5 to 151.0 | 0.00% | 3.31 s | 4.38 s | 4.70 s |
+| **200** | **200.9** | 198.7 to 202.5 | **0.00%** | 3.43 s | 4.77 s | 6.35 s |
+| 300 | 270.5 | 260.6 to 277.0 | 9.97% | 10.61 s | 24.26 s | 30.49 s |
 
-### **Sustainable throughput at $200 = 200 payments/second**
+(p95 is the time that 95% of payments beat, so it shows what the slowest 5% went through. p99 is the same for the
+slowest 1%.)
 
-The pre-registered primary metric: the highest load step where achieved throughput reaches ≥90% of offered load **and** failures stay under 5%. At 300/sec the **failure** condition fails: 9.97% against the 5% bar. Delivery does not — 270.5/300 = 90.2%, which meets the ≥90% bar. (Earlier wording said "both conditions fail", which contradicted its own arithmetic; corrected 23 Aug 2026. The verdict is unchanged: 200/sec remains the highest step passing both, and see the withdrawal banner above on what ~270/sec measures.)
+**The sustainable throughput is 200 payments per second.** The rule for this was fixed before testing: a
+network has to achieve at least 90% of the offered payments, and fewer than 5% can fail. At 300 per
+second it achieved 90.2%, so it passed the first half, but 9.97% of the payments failed, so it did not
+pass the second half.
 
-### The knee sits between 200 and 300/sec
+The change between 200 and 300 is sudden. From 10 to 200 per second, the load went up twenty times and the median
+waiting time only went up by about 7%. One step later it tripled. If only one load had been tested,
+this would have been missed completely.
 
-Settlement is essentially flat from 10 through 200 — 3.19s to 3.43s at the median, a 7% rise across a twentyfold increase in load. Then at 300 it **triples**, and failures appear for the first time.
+At 200 per second, Polygon Edge also passes both conditions for being recommended. Its p95 is 4.77 seconds (the
+limit is 10), and its cost is far below $0.10.
 
-This is not gradual degradation. The system is comfortable until it isn't, and the transition happens within one step of the ramp.
+### What "failed" means here
 
-### What a "failure" actually is here — read before quoting the failure rate
+There are two very different ways for a payment to fail, and one percentage hides the difference:
 
-Failures in this study come in **two kinds**, and they mean opposite things for a remittance system. The distinction is not visible in a headline failure rate.
-
-| Kind | What happened | Recorded as |
+| Kind of failure | What happened | How it is recorded |
 |---|---|---|
-| **Rejected at submission** | The chain's queue was full and refused the payment. No transaction hash, no gas consumed. It never entered the chain. | `status = failed` |
-| **Accepted, then lost** | The chain accepted the payment and issued a transaction hash, but it was never included in a block within 60 seconds. | `status = timeout` |
+| **Turned away** | The network's waiting line was full, so it refused the payment. Nothing was taken from the sender | `failed` |
+| **Accepted, then stuck** | The network took the payment but did not settle it within 60 seconds | `timeout` |
 
-**Under clean conditions, only the first kind ever occurred.** Across all 140 runs of the main matrix there were **zero** accepted-then-lost payments. Every one of the 9.97% at 300/sec was a refusal at the door, and the chain settled 100% of what it took in.
+In all 140 tests with everything working, only the first kind ever happened. This matters for
+remittances. A payment that is turned away can simply be sent again, but a payment that is accepted
+and never arrives leaves two people wondering where the money is. So the fair way to describe the 300
+per second result is that the network settled about 270 payments per second and turned the rest away.
 
-So the correct sentence for the clean results is: *the network committed roughly 270 payments/second and refused the surplus at submission* — **not** "10% of payments failed", which implies payments lost in transit. A rejection returns an error the sender can retry immediately. **This is a genuine architectural strength**, and the loose phrasing conceals it.
+The size of the waiting line was left at the default setting. A longer line would probably have turned fewer payments away
+and made them wait longer, so the exact 9.97% depends on that setting.
 
-**The second kind appears only in the adversarial arm** — 7,944 payments, 0.91% of that arm, at 200 and 300/sec only. See §5: it is the more serious finding of the two.
+### The 300 per second result has a problem
 
-⚠️ **Limitation.** The queue is Polygon Edge's default size; we did not tune it. A larger queue would absorb more backlog and push rejections later, converting them into longer waits and eventually into the second kind of failure. ~~**The ~270/sec committed ceiling is a property of the architecture; the precise 9.97% is a property of the architecture at its default queue setting.**~~
+All the payments in these tests went to one validator, and that same validator also answered every question
+about whether a payment had settled. Later tests showed that this one computer was the part that could
+not keep up. When the questions were spread over all four validators, a similar network with smaller
+machines handled 300.4 payments per second with no failures.
 
-**⚠️ WITHDRAWN 19–23 Aug 2026 (ANALYSIS_PLAN §13, amendment 14.1).** The ~270/sec figure describes the SINGLE-ENDPOINT measurement setup, not the architecture. Every settlement question went to one node, and that node — not the chain — was what fell behind. With the same questions spread over four nodes, the same cluster committed **300.4/sec with 0.00% failures**, and by the study's own rule its limit is **340/sec** (337.9 achieved, 0.70% failures), breaking down between 340 and 360; 320/sec is the highest load with no failures at all. Anywhere ~270/sec appears it must carry this conditioning. The re-measurement used 4-processor validators against the published 8, so its absolute numbers are a floor rather than a replacement — see `POLYGON_RPC_BOTTLENECK.md`.
-
-### Against the architecture-selection thresholds
-
-At 200/sec Polygon clears both pre-registered bars: p95 of **4.77s** against a 10-second ceiling, and cost far under $0.10 (§4). At 300/sec it fails both — p95 of 24.26s, and 9.97% failures against a 5% bar.
+So 270.5 is a true measurement of this setup, but it is not the limit of the design. An earlier version of this
+document said that it was, and that claim was withdrawn on 19 August 2026. The main result of 200 per
+second is not affected. The full story is in
+[POLYGON_RPC_BOTTLENECK.md](POLYGON_RPC_BOTTLENECK.md).
 
 ---
 
-## 3. Transaction size does not affect performance
+## 3. The size of the payment does not matter
 
-Pre-registered prediction (§12 of the analysis plan): amount cannot affect Polygon, because the network charges for computational work performed and moving a larger number is not more work.
+Before testing, the study predicted that the amount would make no difference on Polygon Edge. The
+network charges for the computing work it does, and moving a larger number is not more work. The
+results agree. These are the four sizes at 200 per second:
 
-**Confirmed, and more precisely than the prediction required.** At 200/sec all four amounts are indistinguishable:
-
-| Amount | Achieved | Failures | Mean gas |
+| Amount | Achieved | Failed | Average work per payment (gas) |
 |---|---|---|---|
 | $10 | 199.9 | 0.00% | 28,213 |
 | $50 | 200.0 | 0.00% | 28,228 |
 | $200 | 200.9 | 0.00% | 28,205 |
 | $500 | 200.2 | 0.00% | 28,205 |
 
-The mean gas figures differ slightly, but **not because of the amount**. Gas falls into three tiers set by how many storage slots are already warm (§4), and the tier mix varies with which accounts a run happens to touch. Comparing like with like — within the warm tier only — isolates the amount:
+"Gas" is the unit that blockchains use for computing work. The averages are slightly different, but the
+amount is not the reason. A payment needs a bit more work the first time an account is used in a block,
+and some tests happened to have more of those. When only the most common kind of payment is compared, the
+four sizes are between 27,464.6 and 27,476.6 gas, a difference of 0.044%.
 
-| Amount | Mean gas, warm tier |
-|---|---|
-| $10 | 27,464.6 |
-| $50 | 27,476.6 |
-| $200 | 27,464.6 |
-| $500 | 27,464.6 |
+At 300 per second the failure rates were 9.79%, 8.51%, 9.97% and 12.85% from the smallest amount to
+the largest. They do not rise steadily with the amount, and they come from the network being overloaded.
 
-**A spread of 12 gas, or 0.044%.** That residue is not the value either: it is the cost of the zero bytes in the encoded amount, since the EVM charges 4 gas for a zero byte and 16 for a non-zero one. A fiftyfold increase in transferred value changes the cost of settling it by four thousandths of one percent.
-
-At 300/sec, where the system is stressed, failure rates show no monotonic relationship with amount either: $10 9.79%, $50 8.51%, $200 9.97%, $500 12.85%.
-
-**This flat result is the baseline for the Lightning comparison.** Lightning is expected to show the opposite — an inverse relationship between payment size and success, because larger payments need every hop along a route to hold sufficient liquidity. Polygon's flatness is what makes that contrast meaningful.
+This result is useful for the comparison with Lightning, where larger payments fail much more often.
+Since the amount changes nothing here, that pattern has to come from Lightning's design.
 
 ---
 
-## 4. Cost per transaction
+## 4. What a payment costs
 
-**Method** (`ANALYSIS_PLAN.md` §6.3): fees on a private chain are an artifact of our own configuration and would be circular to report. Instead we measure **gas consumed** — deterministic, architecture-determined, identical on mainnet — and price it using real mainnet rates pulled on one stated date.
+The fees on a private network are whatever its owner sets them to, so they do not say anything about
+the real world. This study measured the computing work instead, because that is the same on the real network,
+and multiplied it by real prices.
 
-**Measured gas per stablecoin transfer: 28,538 (mean), 27,465 (median).**
+A successful payment used 28,613 gas on average (the median was 27,465). There were three levels, depending on
+whether the accounts had just been used:
 
-The distribution has clear tiers reflecting EVM storage-access costs:
-
-| Gas tier | Share | Cause |
+| Gas | Share of payments | Why |
 |---|---|---|
-| ~27,465 | 80.1% | Sender and recipient balance slots both already warm |
-| ~31,665 | 14.4% | One cold storage access (EIP-2929) |
-| ~35,865 | 5.6% | Both accesses cold |
+| About 27,465 | 78.6% | Both accounts had been used a moment ago |
+| About 31,665 | 15.5% | One of the accounts had to be looked up first |
+| About 35,865 | 5.9% | Both accounts had to be looked up |
 
-Within each tier values vary by ±12 gas with the number of zero bytes in the encoded amount. Tiers account for 100% of settled transactions.
-
-**Pricing** — PolygonScan, 9 Aug 2026 19:42 UTC (`data/reference/calibration_2026-08-09.md`):
-- Gas price (Standard): 270.927 Gwei
-- POL: $0.0774
+The prices were taken from PolygonScan on 9 August 2026. One unit of gas cost 270.927 Gwei (a Gwei is
+a billionth of a POL, which is Polygon's own coin), and one POL cost $0.0774.
 
 ```
-28,538 gas × 270.927 × 10⁻⁹ POL × $0.0774  =  $0.000598
+28,613 gas × 270.927 × 10⁻⁹ POL × $0.0774  =  $0.0006
 ```
 
-### **Cost per remittance: $0.0006**
-
-Clears the pre-registered $0.10 threshold by **167×**. Against the UN SDG 10.c target of total remittance cost under 3% of value — $6.00 on a $200 transfer — the settlement layer consumes **0.01%** of that budget.
-
-**The implication for the paper:** the blockchain is effectively free. The entire cost of a remittance sits in the fiat conversion at each end, which this study explicitly does not measure. Any Design Science proposal that optimises settlement cost is optimising a rounding error.
-
-> ⚠️ **Correction made 9 Aug 2026.** An earlier figure of $0.00075 was computed from **Phase 1 data**, which is excluded from results by the pre-registered rules. Phase 1 was a small run in which every storage slot was cold, so it showed a uniform 35,865 gas — a value that occurs in only 3.6% of the actual results data. Using it overstated cost by 26%. The figures above come from the results dataset.
-
-> ⚠️ **Pricing caveat (corrected 24 Dec 2026).** This rests on two snapshots three days apart, 270.9 and 273.5 Gwei, which agree. An earlier version called 270 Gwei high against a "historical 30-50 Gwei range" and the figure therefore conservative; nothing in this study supports that range, so the claim is withdrawn.
+**A payment costs about $0.0006.** With the prices from 12 August it is $0.000589, which is nearly the
+same. The United Nations wants a $200 transfer to cost at most $6 in total, and this is about 0.01% of
+that. So settling the payment is almost free, and the real cost of a remittance is in the fees and exchange
+rates at each end, which this study did not measure.
 
 ---
 
-## 5. Adversarial arm — behaviour under node failure
+## 5. What happens when validators go offline
 
-Identical conditions plus validators dropping offline throughout. 3 load levels × $200 × 5 repeats. 119 outage events recorded and joined to the payment data.
+In another 15 tests, one validator at a time was turned off for 15 to 45 seconds, with 20 to 60 seconds
+between outages. Validator 0 was never turned off, since it was the one receiving the payments.
 
-| Offered/sec | Clean | With node failures | Range | Throughput lost |
-|---|---|---|---|---|
-| 100 | 100.1/s, 0.00% fail | 99.4/s, 0.76% fail | 98.8–100.0 | **0.8%** |
-| 200 | 200.9/s, 0.00% fail | 148.4/s, 26.13% fail | 122.3–173.0 | **26.1%** |
-| 300 | 270.5/s, 9.97% fail | 156.2/s, 48.03% fail | 93.2–203.0 | **42.2%** |
+| Offered (per second) | Everything working | With outages | Lowest to highest test | Throughput lost | p95 with outages |
+|---|---|---|---|---|---|
+| 100 | 100.1, 0.00% failed | 99.4, 0.76% failed | 98.8 to 100.0 | **0.8%** | 17.51 s |
+| 200 | 200.9, 0.00% failed | 148.4, 26.11% failed | 122.3 to 173.0 | **26.1%** | 43.62 s |
+| 300 | 270.5, 9.97% failed | 156.2, 48.03% failed | 93.2 to 203.0 | **42.2%** | 51.31 s |
 
-Settlement latency degrades in step: p95 rises from 4.25s to **17.51s** at 100/sec, and from 4.77s to **43.62s** at 200/sec.
+**The damage depends on how busy the network is.** Three out of four validators are enough to keep
+agreeing on new blocks. When there is room to spare, the network barely notices that one is missing. When it is already
+full, there is nothing left to absorb the problem.
 
-### The failure mode that only appears here
+For remittances this is the worst possible combination, because the busiest days (paydays and holidays) are also the
+days when something is most likely to break. A network that is planned around the 200 per second result could
+lose about a quarter of its payments the first time a computer restarts on a busy day. This is why the
+paper's design plans for about 100 per second and keeps the rest as spare room.
 
-Under node failure, and **only** under node failure, payments were accepted by the chain and then never settled:
+### The more serious kind of failure
 
-| Offered/sec | Rejected at submission | **Accepted, then lost** |
+With validators going offline, some payments were accepted and then got stuck:
+
+| Offered (per second) | Turned away | Accepted, then stuck |
 |---|---|---|
 | 100 | 0.76% | 0.00% |
 | 200 | 25.09% | **1.04%** (3,042 payments) |
 | 300 | 46.87% | **1.13%** (4,902 payments) |
 
-All 7,944 carry a transaction hash and consumed no gas: the chain took them in and never included them in a block. In the 140-run clean matrix this number is **zero** at every load level.
+This adds up to 7,944 payments, or 0.91% of these tests. With everything working, there were none. A
+remittance company would have to track each of these down, because the sender has a reference number and the
+recipient has nothing.
 
-**This matters more than the throughput loss.** A rejected payment is a retryable error. An accepted payment that never settles is the reconciliation problem a remittance system exists to avoid — the sender has a reference, and the recipient has nothing. Losing a validator does not merely reduce capacity; it introduces a class of failure that is otherwise entirely absent.
+### The results vary a lot
 
-### The finding: damage scales with existing load
+At 300 per second, five tests with the same settings achieved anything from 93.2 to 203.0. The outages
+happened at random times, and an outage in a quiet moment does less harm than one in a busy moment. Anyone
+who had only run one test could have reported either number. This is why every test was repeated five times.
 
-- **Under 1%** loss with ample headroom
-- **26%** at the sustainable ceiling
-- **42%** past it, with nearly half of all payments failing
+### These outages were much harsher than real life
 
-**Polygon does not degrade gracefully under node loss.** It absorbs a missing validator almost for free while slack exists, then collapses once it does not. Three of four validators are enough to keep reaching agreement, so with headroom the network simply carries on — but with none, the reduced consensus capacity meets an already-saturated queue.
-
-### Why this matters for remittances
-
-Peak demand and infrastructure strain arrive **together**. Payday clustering and holiday surges are exactly when systems are most loaded and most likely to have something fail. This curve says that combination is the worst case.
-
-**Design rule for the architecture proposal: size for node failure, not clean-condition throughput.** A system provisioned on the clean 200/sec figure would lose a quarter of its payments the first time a validator rebooted during a busy period.
-
-### The variance is itself a finding
-
-At 300/sec, identical configurations produced **93.2 to 203.0** payments/sec — better than a 2× range. Outage timing is random: a run where a validator drops during a lull survives far better than one where it drops mid-surge.
-
-A single run could have reported either extreme. **This is the clearest justification in the study for the five-repeat protocol**, and the reason this arm in particular must be reported as ranges rather than means.
-
-### ⚠️ Realism limitation — state this before a reviewer does
-
-**The failure injection is roughly 130× more hostile than real Polygon mainnet.**
-
-| | This study | Real Polygon PoS |
+| | This study | The real Polygon |
 |---|---|---|
-| Validators | 4 | ~100 |
-| One validator down removes | **25%** of the network | ~1% |
-| Availability | offline **51%** of the time | 99.9%+ uptime target |
-| Average capacity missing | ~13% | ~0.1% |
-| Penalty for downtime | none | jailing, stake slashing |
+| Validators | 4 | About 100 |
+| Losing one removes | 25% of the network | About 1% |
+| Time with a validator offline | 49.2% | They are expected to be online 99.9% of the time or more |
+| Capacity missing on average | About 12% | About 0.1% |
+| Punishment for being offline | None | They can lose money |
 
-Two structural causes, neither avoidable at this cluster size. With four validators the smallest possible failure unit is 25% of the network — already above the 10-20% the technique specifies. And real validators are professionally operated on redundant infrastructure with financial penalties for downtime; ours fail every few seconds with no consequence.
-
-**What the arm therefore measures:** *sensitivity to validator loss*, not expected mainnet behaviour. No result here should be phrased as a prediction of how Polygon behaves in production.
-
-Defensible phrasing: *"Under sustained validator unavailability far exceeding realistic mainnet conditions, Polygon Edge degrades negligibly where load headroom exists and severely where it does not."*
-
----
-
-## 6. Putting the numbers in context
-
-**Global remittance demand** is roughly 140-150 payments/second ($905B/year ÷ $200 average). Peak conditions — holiday season, payday clustering — are estimated at 200-300/sec.
-
-So Polygon Edge:
-- **Comfortably clears steady-state global demand** at under 5 seconds settlement and effectively zero cost
-- **Sits exactly at the bottom of the peak range**, breaking in the middle of it
-- **Loses a quarter of that capacity** once validators become unreliable
-
-*Sufficient for steady state, marginal at peak, fragile under infrastructure failure* is a more useful characterisation than any single throughput number, and it points directly at what the architecture proposal must address.
+That makes the test roughly 120 times harsher than the real network. (Earlier documents say about 130 times. That was
+worked out from the first 43 minutes of outages, when the share was slightly higher.) With only four validators this could not be
+avoided, since turning off one already removes a quarter of the network. The results show how sensitive the design is
+to losing a computer, and they should not be used to predict the real Polygon.
 
 ---
 
-## 7. Corrections and superseded findings
+## 6. Is this enough for remittances?
 
-Recorded so the progression is visible rather than hidden.
+If all the remittances in the world were $200 transfers, there would be about 140 to 150 per second on average,
+and perhaps 200 to 300 per second on the busiest days. Polygon Edge:
 
-**A throughput knee that did not exist.** An early report placed a knee at 100-150/sec. It was our own measurement tool falling behind, inflating settlement times 5.5×. Retracted 8 Aug. Led to replacing the saturation criterion.
-
-**"Polygon sustains 300/sec with zero failures."** From a pilot using 60-second windows on a chain without background traffic. The full protocol contradicts it — 270.5/sec with 9.97% failures. Short windows measured the burst, not the steady state. This is a concrete argument for the 300-second window.
-
-**Cost overstated by 26%.** Computed from Phase 1, an excluded phase where all storage slots were cold. Corrected in §4.
-
-**22 duplicate runs counted as repeats.** Found 9 Aug during a full audit. Spot preemption interrupted the sweep twice, and on resume it restarted from the beginning of the load ladder rather than from the point of interruption — so 22 configurations were measured a second time, 3.9 to 8.1 hours later. Four cells held 10 runs instead of 5.
-
-These were never independent repeats: each re-execution reused the **same arrival seed**, replaying an identical schedule. At load levels with no failures the pairs are transaction-for-transaction identical. Left in place they would have doubled those cells' weight and, more seriously, inflated the sample size for the confidence intervals still to be computed — narrower intervals resting on no additional evidence.
-
-Now excluded by a rule applied uniformly (`ANALYSIS_PLAN.md` §13): the first completed execution of a configuration stands. The matrix is exactly 140 runs, every cell holding exactly 5. **Effect on results: negligible.** The $200 curve moved 200.8 → 200.9/sec at one load step; the knee, the ceiling, the cost and the adversarial findings are unchanged. The failure spread across amounts at 300/sec widened from 2.9 to 4.3 percentage points and remains non-monotonic, so the size-independence conclusion holds.
-
-**100% failure rate from a client defect.** Every payment timed out in one early run because our client rejected the chain's block headers as malformed. It was our software, not the architecture — a plausible-sounding result that would have been entirely wrong. Run excluded and flagged.
+- handles the average easily, in under 5 seconds for 95% of payments
+- is right at the bottom of the range for busy days
+- loses about a quarter of its throughput at its limit when validators are unreliable
 
 ---
 
-## 8. What is excluded, and why
+## 7. Mistakes that were found and fixed
 
-**211 runs collected, 155 form the results** — 140 in the main matrix plus 15 in the adversarial arm. 56 runs were excluded, each logged in `data/clean/exclusions.log` with its triggering rule.
+These are listed so that anyone can see how the results changed. Most of them looked like interesting
+findings at first and turned out to be problems with the measuring.
 
-| Excluded | Runs | Rule |
-|---|---|---|
-| Non-result phases | 34 | Pipeline validation, capacity checks, exploratory pilots — excluded wholesale by the pre-registered rules, and never contributing to any figure here |
-| Re-executions | 22 | Duplicate measurements of configurations already completed (§7) |
-| **Total** | **56** | |
-
-Also excluded, per transaction rather than per run: **250,204 payments** falling in the first 10 seconds of a run, the pre-registered warm-up discard.
-
-**A point worth making in the Methodology.** Nine runs were independently flagged — eight for generator saturation (scheduling lag growing from 285ms to 45,664ms mid-run, meaning the load actually offered had drifted from the load intended) and one for the proof-of-authority client defect. **All nine fall inside the 34 non-result phases and were already excluded on that ground.** Applying the study's saturation criterion to the results phases removed nothing: no measured run in the 140-run matrix or the 15-run adversarial arm ever drifted from its intended load. The criterion was tested against the results and the results passed.
-
-**Nothing was deleted.** Every excluded run remains in `data/raw/all_runs_raw.parquet`, flagged, so raw and clean can be compared.
-
----
-
-## 9. Outstanding for this architecture
-
-- **Confidence intervals.** Results above are means with observed ranges. The pre-registered protocol calls for bootstrap 95% intervals — needed most for the adversarial arm, given the 2× spread at 300/sec.
-- **Calibration ratios** (`ANALYSIS_PLAN.md` §11). Requires Polygon's observed mainnet *peak* throughput, still to pull. The ~87/sec average is already recorded.
-- **Queue-depth sensitivity.** Every failure recorded was a submission rejection at Polygon Edge's default queue size (§2). A short sweep at a larger queue would establish how much of the 9.97% is architectural and how much is that default — currently stated as a limitation rather than measured.
-- **Block utilisation curve.** Cost as a function of load, mapping our measured utilisation onto mainnet's historical price-vs-congestion relationship — the "stronger version" of the cost methodology.
-
----
-
-## 10. What the study taught us about measuring, not about Polygon
-
-Almost every result that looked interesting first turned out to be our own tooling. This belongs in the Methodology section, because it is the strongest available argument for the protocol's design.
-
-| What we saw | What it actually was |
+| What it looked like | What it really was |
 |---|---|
-| 100% of payments failing | Our client rejecting valid proof-of-authority blocks as malformed |
-| A throughput knee at 100-150/sec | Our load generator falling behind, inflating settlement 5.5× |
-| "300/sec with zero failures" | Measurement windows too short to reach steady state |
-| Settlement slower than expected | Our own connection pool limit, read as chain latency |
-| Five repeats per configuration | 22 duplicate replays of identical schedules |
-| "10% of payments failed" | Under clean conditions, 10% refused at submission and zero lost after acceptance — two failure modes that a single rate merges |
+| Every payment failed | The measuring program did not understand Polygon Edge's blocks and rejected them |
+| A limit at 100 to 150 per second | The measuring program was falling behind and made waiting times look 5.5 times longer |
+| 300 per second with no failures | The early tests only lasted 60 seconds, which was too short for the problems to show up |
+| A cost of $0.00075 per payment | It was calculated from the setup phase, where every account was new and needed more work |
+| 10 repeats of some tests | After Google took machines back, the tests started over and 22 of them ran twice with the same random timing. The copies were removed |
+| 270 per second as the limit of the design | One computer was answering every question about payments (section 2) |
+| Validators offline 51% of the time | That was only the first 43 minutes. Over all 15 tests it was 49.2% |
+| Average gas of 28,538 and 26.13% failed at 200 per second with outages | Small calculation differences. The payment records give 28,613 and 26.11% |
 
-**The generalisable lesson: a plausible-sounding failure deserves exactly as much scrutiny as a surprising success.** Every entry above would have produced a publishable-looking, wrong number. Four were caught only because a figure was recomputed from the data rather than carried forward from notes.
+An earlier version of this document also said that the gas price used here was unusually high, which
+would have made the cost a careful overestimate. Nothing in the study supports that, so the claim was
+withdrawn.
 
-Three protocol choices earned their cost here, and the paper should say so:
-
-- **Phase 1 existing at all.** Its entire output was the discovery that our client could not read the chain's blocks. No measurement from it appears in any result.
-- **300-second windows.** Directly contradicted the 60-second pilot result.
-- **Per-payment records rather than summaries.** Every correction above was made by re-querying data already collected. Not one required re-running the cluster.
-
----
-
-## 11. What must be stated explicitly when writing this up
-
-Non-negotiable qualifications. Each exists because omitting it would let a reviewer land a hit the data does not deserve.
-
-1. **Upper-bound estimates under controlled, partially realistic conditions** — not a claim of replicating mainnet behaviour.
-2. **The software was frozen in December 2024.** Polygon Edge is archived; this is a pinned commit, which aids reproducibility but must be disclosed.
-3. **Only settlement was measured.** The currency conversion at each end was not modelled and, per finding 2 above, probably dominates the real cost.
-4. **Never write "10% of payments failed" for the clean results.** Write that the network committed roughly 270/sec and rejected the surplus at submission — under clean conditions no accepted payment was ever lost. Keep this separate from the adversarial arm, where 0.91% *were* accepted and then lost. The queue was left at Polygon Edge's default, so the ~270/sec ceiling is architectural while the exact rejection percentage is queue-dependent.
-5. **The adversarial arm is a stress test, not a prediction.** The injection is ~130× more hostile than real Polygon; it measures sensitivity to validator loss.
-6. **Never benchmark against the ~3,800 TPS vendor figure** as though it were an empirical result.
+The lesson from this is simple. A result that looks bad but believable has to be checked just as carefully as a result that
+looks too good. Every one of these was found by going back to the payment records.
 
 ---
 
-## 12. What this sets up
+## 8. What was left out, and why
 
-Polygon is the straightforward case: flat, cheap, predictable, and — apart from node loss — well-behaved. Its value to the paper is as much in being a **clean baseline** as in its own numbers.
+Of the 211 tests that were collected in the main study, 155 are in the results. The other 56 were left out:
 
-The measurement core that produced all of this transfers unchanged to the remaining architectures. What Polygon now provides them:
+| Left out | Tests | Reason |
+|---|---|---|
+| Setup and trial tests | 34 | They were never meant to be results. The rules exclude them from the start |
+| Accidental copies | 22 | The same test run twice with the same random timing. The first one was kept |
 
-- **A control for transaction size.** Flat to 0.044%, so any size effect Lightning shows is Lightning's, not the harness's.
-- **A cost floor.** $0.0006 flat per payment, against which Lightning's percentage-based fees can be crossed over — a pre-registered secondary objective.
-- **A reliability reference.** 100% settlement of accepted payments, against which Lightning's expected 15-72% success range should be read.
-- **A calibrated instrument**, validated against the hardest case first.
+The first 10 seconds of every test were also removed, which is 250,204 payments. Nothing was deleted, so
+all of it is still in the raw data with a flag. The reason for each one is in
+`data/clean/exclusions.log`.
 
-**Lightning is where the research question gets interesting.** It is the only architecture where payment size genuinely changes behaviour, in both success rate and cost, and the direct test against the Waugh & Holz reliability finding.
+---
+
+## 9. What was never tested
+
+- **The limit on full-size machines.** The corrected limit was measured on smaller ones.
+- **How long recovery takes.** It was planned, but it was not measured.
+- **A longer waiting line.** It was tried, but the overloaded validator got in the way
+  ([section 7 here](POLYGON_RPC_BOTTLENECK.md)).
+
+---
+
+## 10. How to describe these results correctly
+
+1. They come from a controlled test with some realistic conditions added. They are not a copy of the real
+   Polygon network.
+2. The software is no longer maintained, and this should always be mentioned.
+3. Only settling the payment was measured. Changing currencies at each end was not.
+4. "10% of payments failed" is misleading for the tests with everything working. Those payments were turned away and
+   never taken. Only the tests with outages had payments that were accepted and then got stuck.
+5. The outage tests show sensitivity, and they are not a prediction.
+6. Polygon's own marketing has mentioned about 3,800 payments per second. That is a company claim, so it
+   should not be compared with these measurements as if it were one.
