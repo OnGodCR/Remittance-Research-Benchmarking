@@ -43,14 +43,16 @@ block. Each one was in a region that sends or receives a lot of remittances:
 | 2 | Singapore | Stands in for Southeast Asia, including the Philippines |
 | 3 | London | The United Kingdom sends a lot to South Asia |
 
-Each machine had 8 processors and 32 GB of memory, which matches what Polygon recommends for real
+Each machine had 8 processors and 32 GB of memory, which matches the minimum that Polygon publishes for real
 validators. The disks were smaller than recommended (100 GB). The large disks are only needed to store years of
 history, and a brand new network does not have any.
 
 Several things were added to make the tests more like real life:
 
-- The machines really were on different continents, and they talked over the public internet.
-- Extra delay and lost data were added between the validators, based on published numbers for those regions.
+- The machines really were on different continents. They talked to each other over Google's own private network, so the
+  distance was real, but the connection was cleaner than the public internet.
+- To make up for that, extra delay and lost data were added between the validators. These values were assumed. They were
+  chosen to be careful estimates, and they were not measured for these regions.
 - About 88 unrelated payments per second ran in the background, which is close to what the real Polygon
   carried in August 2026 (79.6 per second).
 
